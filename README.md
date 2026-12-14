@@ -50,7 +50,7 @@ Requires Node.js 18+.
    npm run sync:full
    ```
 5. **Auto-open Mon–Fri**
-   - macOS: `bash launch/mac/install.sh`
+   - macOS: keep the project in your home folder (e.g. `~/Trading`), not Documents / Desktop / Downloads — macOS blocks background apps from those folders. Then `bash ~/Trading/launch/mac/install.sh`
    - Windows (PowerShell): `powershell -ExecutionPolicy Bypass -File launch\windows\install.ps1`
 
    This keeps a local server running at http://localhost:4848 (syncs every 20 min on weekdays 5am–6pm and on the Sync button) and opens the dashboard in an app window the first time you're at the laptop after 5am each weekday. Open it manually any time with `launch/mac/open-dashboard.sh --force` or `open-dashboard.ps1 -Force`.

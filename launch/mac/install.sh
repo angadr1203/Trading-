@@ -4,6 +4,13 @@
 #   com.tradingos.open    – checks every 5 min; opens the dashboard once per weekday when you're at the Mac
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+case "$ROOT" in
+  "$HOME/Documents"*|"$HOME/Desktop"*|"$HOME/Downloads"*)
+    echo "macOS blocks background apps from reading Documents, Desktop and Downloads."
+    echo "Move the folder to your home folder first, then run the installer from there:"
+    echo "  mv \"$ROOT\" ~/Trading && bash ~/Trading/launch/mac/install.sh"
+    exit 1;;
+esac
 NODE="$(command -v node)"; [ -z "$NODE" ] && { echo "Install Node.js 18+ first (https://nodejs.org or: brew install node)"; exit 1; }
 LA="$HOME/Library/LaunchAgents"; mkdir -p "$LA"
 chmod +x "$ROOT/launch/mac/open-dashboard.sh"
