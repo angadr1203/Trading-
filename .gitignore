@@ -1,0 +1,4 @@
+sync/.env
+sync/node_modules/
+sync/cache/
+.DS_Store

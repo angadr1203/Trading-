@@ -1,0 +1,26 @@
+{
+  "notion": {
+    "journalDataSourceId": "d01eb358-bca2-415c-b01f-f3276b2b494c",
+    "journalDatabaseUrl": "https://www.notion.so/ec3a980d0aa5406d8f66df5350a81e31",
+    "tradingNotesPageId": "4068ea2e324381da9bb7fe50c5d42c99",
+    "litPracticePageId": "4368ea2e32438016b43df39fa33cca53",
+    "rulesPageId": "4368ea2e324381a0b550e81cc14b27cf",
+    "checklistPageId": "4368ea2e32438136930ef0bc8c877335",
+    "hqPageId": "4368ea2e3243815fae38e80bc75ba789",
+    "writeReviewsBack": true
+  },
+  "calendar": {
+    "currencies": [
+      "USD"
+    ],
+    "impacts": [
+      "High",
+      "Medium"
+    ]
+  },
+  "review": {
+    "model": "claude-opus-5-5",
+    "daysBack": 5,
+    "maxImages": 8
+  }
+}
