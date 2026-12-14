@@ -1,4 +1,4 @@
-/* Trading OS — core: settings, themes, data model, stats, charts, Notion renderer, router. */
+/* ar15.nq — core: settings, themes, data model, stats, charts, Notion renderer, router. */
 (function () {
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);

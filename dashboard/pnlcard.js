@@ -1,4 +1,4 @@
-/* Trading OS — P&L card generator (canvas → PNG) */
+/* ar15.nq — P&L card generator (canvas → PNG) */
 (function () {
   "use strict";
   const A = window.App;

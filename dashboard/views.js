@@ -1,4 +1,4 @@
-/* Trading OS — views */
+/* ar15.nq — views */
 (function () {
   "use strict";
   const A = window.App;
@@ -631,7 +631,7 @@
     $("#bal", main).onchange = (e) => upd("startBalance", +e.target.value || 0);
     $("#tz", main).onchange = (e) => { try { new Intl.DateTimeFormat("en-US", { timeZone: e.target.value }); upd("localTz", e.target.value); } catch { A.toast("Unknown time zone (example: America/Edmonton)"); } };
     $("#syncNow", main).onclick = (e) => A.triggerSync(e.currentTarget);
-    $("#exp", main).onclick = () => { const data = { settings: s, local: Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("tos.")).map((k) => [k, localStorage.getItem(k)])) }; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = "trading-os-settings.json"; a.click(); };
+    $("#exp", main).onclick = () => { const data = { settings: s, local: Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("tos.")).map((k) => [k, localStorage.getItem(k)])) }; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = "ar15nq-settings.json"; a.click(); };
     $("#imp", main).onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { const d = JSON.parse(t); Object.assign(s, d.settings || {}); Object.entries(d.local || {}).forEach(([k, v]) => localStorage.setItem(k, v)); A.save(); A.applyTheme(); A.route(); A.toast("Imported"); }); };
     $("#rst", main).onclick = () => { const keep = { name: s.name, extraQuotes: s.extraQuotes, beThreshold: s.beThreshold, startBalance: s.startBalance, localTz: s.localTz }; Object.assign(s, A.DEFAULTS, keep); A.save(); A.applyTheme(); A.route(); };
   };

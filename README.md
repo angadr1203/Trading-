@@ -1,4 +1,4 @@
-# Trading OS
+# ar15.nq
 
 Personal trading dashboard connected to the Notion Trading Journal. NQ · LIT x AMD · 4H PO3.
 

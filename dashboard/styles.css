@@ -1,4 +1,4 @@
-/* Trading OS — theme variables are set by app.js (themes in THEMES). */
+/* ar15.nq — theme variables are set by app.js (themes in THEMES). */
 :root {
   --bg: #0b0910; --bg2: #120e1c; --surface: rgba(28, 22, 44, .62); --surface2: rgba(40, 32, 62, .7);
   --line: rgba(255, 255, 255, .08); --line2: rgba(255, 255, 255, .14);
