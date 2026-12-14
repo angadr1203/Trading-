@@ -600,8 +600,8 @@
     return A.NEWS;
   }
   function headlineRow(n) {
-    return `<a class="hl ${n.heads ? "heads" : ""}" href="${esc(n.link)}" target="_blank" rel="noopener"><span class="tm">${ago(n.time)}<br><span class="dim" style="font-size:11px">${esc(A.fmtTime(new Date(n.time), "America/New_York"))} ET</span></span>
-      <span><span class="t">${esc(n.title)}</span><span class="m"><span>${esc(n.publisher || "")}</span><span class="chip ${CAT_CHIP[n.cat] || ""}">${esc(CAT_LABEL[n.cat] || "Market")}</span>${(n.tickers || []).slice(0, 4).map((t) => `<span class="dim">${esc(t)}</span>`).join("")}</span></span></a>`;
+    return `<a class="hl ${n.heads ? "heads" : ""}" href="${esc(n.link)}" ${n.econ ? "" : 'target="_blank" rel="noopener"'}><span class="tm">${ago(n.time)}<br><span class="dim" style="font-size:11px">${esc(A.fmtTime(new Date(n.time), "America/New_York"))} ET</span></span>
+      <span><span class="t">${esc(n.title)}</span><span class="m"><span>${esc(n.publisher || "")}</span>${n.econ ? `<span class="folder ${esc(n.impact)}" style="width:14px;height:11px"></span>` : ""}<span class="chip ${CAT_CHIP[n.cat] || ""}">${esc(CAT_LABEL[n.cat] || "Market")}</span>${(n.tickers || []).slice(0, 4).map((t) => `<span class="dim">${esc(t)}</span>`).join("")}</span></span></a>`;
   }
   A.VIEWS.news = (main, rest) => {
     const tab = rest[0] === "headlines" ? "headlines" : "calendar";
@@ -635,8 +635,15 @@
     // headlines
     const st = A.store.get("hlfilter", { cat: "all", heads: false, q: "" });
     let data = A.NEWS;
+    const calEv = (A.CAL.events || []).filter((e) => s.currencies.includes(e.country) && ["High", "Medium"].includes(e.impact) && e.date);
+    const released = calEv.filter((e) => new Date(e.date) <= Date.now()).map((e) => ({
+      title: `${e.title}${e.actual ? `: ${e.actual}` : " released"} (forecast ${e.forecast || "—"}, previous ${e.previous || "—"})`,
+      link: "#news/calendar", publisher: `Economic calendar · ${e.country}`, time: Date.parse(e.date), cat: "data", heads: e.impact === "High", econ: true, impact: e.impact, tickers: [],
+    }));
+    const upcoming = calEv.filter((e) => new Date(e.date) > Date.now()).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const inT = (t) => { const m = Math.round((t - Date.now()) / 60000); return m < 60 ? `in ${m}m` : m < 1440 ? `in ${Math.round(m / 60)}h` : `in ${Math.round(m / 1440)}d`; };
     const render = () => {
-      const items = data.items || [];
+      const items = [...(data.items || []), ...released].sort((a, b) => b.time - a.time);
       const list = items.filter((n) => (st.cat === "all" || n.cat === st.cat) && (!st.heads || n.heads) && (!st.q || n.title.toLowerCase().includes(st.q.toLowerCase())));
       const counts = {}; items.forEach((n) => (counts[n.cat] = (counts[n.cat] || 0) + 1));
       const heads = items.filter((n) => n.heads && Date.now() - n.time < 24 * 36e5).slice(0, 7);
@@ -647,8 +654,8 @@
           <input type="search" id="hlq" placeholder="Search headlines…" value="${esc(st.q)}" style="margin-bottom:8px">
           <div id="hlList">${list.map(headlineRow).join("") || `<div class="empty">${items.length ? "Nothing matches." : "Headlines load from Yahoo Finance, CNBC, MarketWatch, the Fed and Google News when the dashboard runs through the launcher (http://localhost:4848)."}</div>`}</div></div>
         <div class="grid" style="align-content:start">
-          <div class="card glow"><h3>Heads up <span class="r">last 24h</span></h3>${heads.length ? heads.map((n) => `<a href="${esc(n.link)}" target="_blank" rel="noopener" style="display:block;color:inherit;text-decoration:none;padding:8px 0;border-bottom:1px solid var(--line)"><div style="font-weight:600;font-size:14px;line-height:1.35">${esc(n.title)}</div><div class="mut" style="font-size:12px;margin-top:3px">${ago(n.time)} · ${esc(n.publisher || "")} · ${esc(CAT_LABEL[n.cat])}</div></a>`).join("") : `<p class="mut">Nothing flagged in the last 24 hours.</p>`}</div>
-          <div class="card"><h3>Red folders ahead</h3>${upcomingHigh.length ? upcomingHigh.slice(0, 6).map((e) => `<div class="between" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="row" style="gap:8px"><span class="folder High"></span>${esc(e.title)}</span><span class="mut num" style="font-size:12px;text-align:right">${esc(fmtDate(A.tzParts(new Date(e.date), "America/New_York").date, { weekday: "short" }))} ${esc(A.fmtTime(new Date(e.date), "America/New_York"))}</span></div>`).join("") : `<p class="mut">${A.CAL.events?.length ? "None left this week." : "Loads with the sync."}</p>`}<a class="btn sm ghost" href="#news/calendar" style="margin-top:12px">Economic calendar →</a></div>
+          <div class="card glow"><h3>Economic events ahead <span class="r">red + orange</span></h3>${upcoming.length ? upcoming.slice(0, 10).map((e) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row" style="gap:8px;align-items:flex-start"><span class="folder ${esc(e.impact)}" style="margin-top:4px"></span><span style="flex:1;font-weight:600;font-size:14px">${esc(e.title)}</span></div><div class="mut num" style="font-size:12px;margin:3px 0 0 30px">${esc(fmtDate(A.tzParts(new Date(e.date), "America/New_York").date, { weekday: "short" }))} ${esc(A.fmtTime(new Date(e.date), "America/New_York"))} ET · ${inT(new Date(e.date))} · F ${esc(e.forecast || "—")} · P ${esc(e.previous || "—")}</div></div>`).join("") : `<p class="mut">${A.CAL.events?.length ? "No more red or orange folder events this week." : "The economic calendar hasn't loaded yet — press Sync."}</p>`}<a class="btn sm ghost" href="#news/calendar" style="margin-top:12px">Full economic calendar →</a></div>
+          <div class="card"><h3>Heads up <span class="r">last 24h</span></h3>${heads.length ? heads.map((n) => `<a href="${esc(n.link)}" target="_blank" rel="noopener" style="display:block;color:inherit;text-decoration:none;padding:8px 0;border-bottom:1px solid var(--line)"><div style="font-weight:600;font-size:14px;line-height:1.35">${esc(n.title)}</div><div class="mut" style="font-size:12px;margin-top:3px">${ago(n.time)} · ${esc(n.publisher || "")} · ${esc(CAT_LABEL[n.cat])}</div></a>`).join("") : `<p class="mut">Nothing flagged in the last 24 hours.</p>`}</div>
           <div class="card"><h3>Sources</h3><p class="mut" style="font-size:13px;margin-top:0">Yahoo Finance (Nasdaq, S&P 500, NQ, ES, QQQ, SPY, 10-year yield, mega-caps), CNBC, MarketWatch, Federal Reserve press releases and Google News. Filtered to market-moving headlines.${data.syncedAt ? ` Updated ${esc(new Date(data.syncedAt).toLocaleTimeString())}.` : ""}</p>
             <button class="btn sm" id="hlRefresh">${ICONS.sync}Refresh</button></div>
         </div></div>`;

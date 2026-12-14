@@ -4,8 +4,9 @@
 // "heads up" flag for things that can move the index.
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36";
-const YAHOO = ["^IXIC", "^GSPC", "NQ=F", "ES=F", "^NDX", "QQQ", "SPY", "^TNX", "NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "TSLA", "AVGO"];
-const INDEX_SYMS = new Set(["^IXIC", "^GSPC", "NQ=F", "ES=F", "^NDX", "QQQ", "SPY", "^TNX"]);
+const YAHOO = ["^IXIC", "^GSPC", "NQ=F", "ES=F", "^NDX", "^DJI", "^VIX", "QQQ", "SPY", "^TNX", "TLT", "CL=F", "NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "TSLA", "AVGO"];
+const INDEX_SYMS = new Set(["^IXIC", "^GSPC", "NQ=F", "ES=F", "^NDX", "^DJI", "QQQ", "SPY"]);
+const MACRO_SYMS = new Set(["^VIX", "^TNX", "TLT", "CL=F"]);
 const RSS = [
   { name: "CNBC", url: "https://www.cnbc.com/id/100003114/device/rss/rss.html", filter: true },
   { name: "CNBC", url: "https://www.cnbc.com/id/20910258/device/rss/rss.html", filter: true },
@@ -18,8 +19,8 @@ const RSS = [
 ];
 
 export const CATS = {
-  fed: { label: "Fed & rates", re: /\bfed\b|fomc|powell|federal reserve|rate cut|rate hike|interest rate|treasur(y|ies)|bond yield|yields?\b|\bwaller\b|\bwilliams\b|jefferson|\bbarr\b|bowman|goolsbee|logan|daly/i },
-  data: { label: "Economic data", re: /\bcpi\b|\bppi\b|inflation|\bpce\b|jobs report|payrolls?|nonfarm|unemployment|jobless claims|\bgdp\b|retail sales|\bism\b|\bpmi\b|consumer (sentiment|confidence)|housing starts|durable goods|jolts/i },
+  fed: { label: "Fed & rates", re: /dot plot|warsh|\bfed\b|fomc|powell|federal reserve|rate cut|rate hike|interest rate|treasur(y|ies)|bond yield|yields?\b|\bwaller\b|\bwilliams\b|jefferson|\bbarr\b|bowman|goolsbee|logan|daly/i },
+  data: { label: "Economic data", re: /(consumer|producer|import) prices|prices (fell|rose|rise|fall)|wage growth|labou?r market|layoffs? report|\bcpi\b|\bppi\b|inflation|\bpce\b|jobs report|payrolls?|nonfarm|unemployment|jobless claims|\bgdp\b|retail sales|\bism\b|\bpmi\b|consumer (sentiment|confidence)|housing starts|durable goods|jolts/i },
   policy: { label: "Policy & world", re: /tariff|trade war|trade deal|china|white house|trump|congress|senate|shutdown|debt ceiling|sanction|\bwar\b|missile|iran|israel|russia|ukraine|taiwan|opec|crude|\boil\b|election|executive order|export (ban|control)/i },
   earnings: { label: "Earnings", re: /earnings|guidance|quarterly (results|report)|beats? estimates|misses? estimates|revenue (forecast|outlook)|\bQ[1-4]\b results/i },
   tech: { label: "Big tech & AI", re: /nvidia|apple|microsoft|amazon|alphabet|google|\bmeta\b|tesla|broadcom|\bamd\b|\bai\b|artificial intelligence|chip|semiconductor|magnificent seven|mag 7|openai/i },
@@ -46,7 +47,7 @@ async function fromYahoo(sym) {
   const d = await get(`https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(sym)}&newsCount=12&quotesCount=0&enableFuzzyQuery=false`, "json");
   return (d.news || []).map((n) => ({
     title: n.title, link: n.link, publisher: n.publisher, time: (n.providerPublishTime || 0) * 1000,
-    tickers: (n.relatedTickers || []).slice(0, 5), thumb: n.thumbnail?.resolutions?.slice(-1)[0]?.url || "", source: "Yahoo Finance", index: INDEX_SYMS.has(sym), single: !INDEX_SYMS.has(sym),
+    tickers: (n.relatedTickers || []).slice(0, 5), thumb: n.thumbnail?.resolutions?.slice(-1)[0]?.url || "", source: "Yahoo Finance", index: INDEX_SYMS.has(sym), single: !INDEX_SYMS.has(sym) && !MACRO_SYMS.has(sym),
   }));
 }
 async function fromRss(src) {
@@ -74,7 +75,8 @@ export async function fetchNews({ log = () => {} } = {}) {
   for (const n of ok.sort((a, b) => b.time - a.time)) {
     if (!n.title || !n.link || !n.time) continue;
     const age = now - n.time;
-    if (age > (n.fed ? 10 : 4) * 864e5 || age < -36e5) continue;
+    const cat0 = n.fed ? "fed" : categorize(n.title);
+    if (age > (n.fed || cat0 === "fed" || cat0 === "data" ? 8 : 4) * 864e5 || age < -36e5) continue;
     if (JUNK.test(n.title) || BLOCK_PUB.test(n.publisher || "")) continue;
     if (/\?\s*$/.test(n.title) && !TRUSTED.test(n.publisher || "")) continue;
     if (n.single && !STOCK_MOVE.test(n.title)) continue;
@@ -82,9 +84,9 @@ export async function fetchNews({ log = () => {} } = {}) {
     const key = n.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 70);
     if (seen.has(key)) continue;
     seen.add(key);
-    const cat = n.fed ? "fed" : categorize(n.title);
+    const cat = cat0;
     items.push({ title: n.title, link: n.link, publisher: n.publisher, time: n.time, tickers: n.tickers, thumb: n.thumb, cat, heads: n.fed || ["fed", "data", "policy"].includes(cat) || HEADS.test(n.title) });
-    if (items.length >= 150) break;
+    if (items.length >= 200) break;
   }
   return { syncedAt: new Date().toISOString(), sources: jobs.length - failed.length, failed: failed.length, items, cats: Object.fromEntries(Object.entries(CATS).map(([k, c]) => [k, c.label])) };
 }
