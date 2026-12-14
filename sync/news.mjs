@@ -1,3 +1,7 @@
+import { execFile } from "node:child_process";
+import fsTop from "node:fs";
+import pathTop from "node:path";
+import { fileURLToPath as f2p } from "node:url";
 // Market headlines relevant to NQ / ES: Yahoo Finance news for the indices, index futures and
 // mega-caps, plus CNBC, MarketWatch, Federal Reserve and Google News RSS feeds (each source is
 // optional: a source that fails is skipped). Every item is tagged with a category and a
@@ -89,5 +93,88 @@ export async function fetchNews({ log = () => {} } = {}) {
     items.push({ title: n.title, desc: n.desc || "", trusted: TRUSTED.test(n.publisher || ""), link: n.link, publisher: n.publisher, time: n.time, tickers: n.tickers, thumb: n.thumb, cat, heads: n.fed || ["fed", "data", "policy"].includes(cat) || HEADS.test(n.title) });
     if (items.length >= 200) break;
   }
-  return { syncedAt: new Date().toISOString(), sources: jobs.length - failed.length, failed: failed.length, items, cats: Object.fromEntries(Object.entries(CATS).map(([k, c]) => [k, c.label])) };
+  const top = await buildTop(items).catch(() => []);
+  return { syncedAt: new Date().toISOString(), sources: jobs.length - failed.length, failed: failed.length, top, items, cats: Object.fromEntries(Object.entries(CATS).map(([k, c]) => [k, c.label])) };
+}
+
+// ---------------------------------------------------------------- Top 20 (free, no AI)
+// Ranks the collected stories, drops opinion pieces and duplicates, reads a 2-3 sentence
+// summary from each article page, and adds a one-line "why it matters" for NQ / ES.
+
+const NOT_NEWS = /\?\s*$|^(why|how|what|is|are|can|should|will|here'?s|these|this|5|five|3|three|10|ten)\b|should you|stocks? to (buy|watch|own)|price target|\brating\b|upgrade|downgrade|reveals? (its|his|her)|strategy for 20|things (i|to)|prepare for|exchange-traded funds|etfs? (higher|lower)|sectors? (are|is) bouncing|looking a lot like|\bopinion\b|column|podcast|video:/i;
+const BOOST = /\bfed\b|fomc|powell|rate (cut|hike|decision)|\bcpi\b|\bppi\b|\bpce\b|inflation|payrolls|jobs report|unemployment|\bgdp\b|yields?\b|treasur|tariff|nvidia|sell-?off|futures|nasdaq|s&p 500|volatility|\bvix\b|\boil\b|crude|dollar|recession|shutdown|nasdaq.100|rebalanc|central bank|boj|ecb|china|trillion|record/gi;
+const WEIGHT = { fed: 6, data: 6, policy: 4, tech: 4, market: 3, earnings: 3 };
+const WHY = [
+  [/\bfed\b|fomc|powell|federal reserve|rate (cut|hike|decision)|central bank|boj|ecb|bank of (japan|england)/i, "Central-bank decisions set rate expectations and Treasury yields; NQ's long-duration tech is the most rate-sensitive part of the market."],
+  [/\bcpi\b|\bppi\b|\bpce\b|inflation|(consumer|producer) prices/i, "Inflation data reprices Fed expectations and yields — usually the biggest scheduled volatility event for NQ and ES."],
+  [/jobs|payrolls|nonfarm|unemployment|jobless claims|labou?r market|layoffs/i, "Labor data shifts rate-cut odds and yields; 8:30 ET releases often set the tone for the open."],
+  [/\bgdp\b|retail sales|\bism\b|\bpmi\b|consumer (sentiment|confidence)|recession|economy/i, "Growth data moves recession and rate expectations, which drive index direction."],
+  [/yields?\b|treasur|bond/i, "Rising yields pressure equity valuations, tech and NQ most; falling yields tend to support them."],
+  [/dollar|currency|\byen\b/i, "Dollar strength tightens financial conditions and weighs on multinational earnings in the S&P 500."],
+  [/\boil\b|crude|opec|brent|energy/i, "Oil feeds into inflation expectations and yields; sharp spikes are a risk-off signal for equities."],
+  [/tariff|trade (war|deal|talks|tension|dispute)|sanction|\bwar\b|attack|missile|iran|israel|russia|ukraine|taiwan|middle east|gulf|geopolit|g20|summit|china/i, "Geopolitical and trade shocks drive risk-off moves and volatility across the index futures."],
+  [/shutdown|congress|senate|white house|trump|election|regulat/i, "Policy uncertainty from Washington can move yields, the dollar and risk appetite."],
+  [/nasdaq.100|rebalanc|index (change|reshuffle)|s&p 500 (addition|inclusion)/i, "Index changes force fund buying and selling in the affected names around the effective date."],
+  [/nvidia|\bai\b|semiconductor|chip|micron|broadcom|\bamd\b|oracle|openai|anthropic/i, "AI and chip stocks are the largest weights in the Nasdaq 100; their moves drive NQ directly."],
+  [/earnings|guidance|results/i, "Large-cap earnings move the index through their weight, and guidance sets sentiment for the sector."],
+  [/apple|microsoft|amazon|alphabet|google|\bmeta\b|tesla/i, "Mega-caps are a large share of NQ and ES; a big move in one can move the whole index."],
+  [/\bvix\b|volatil|fear gauge|sell-?off|correction|rout|plunge|tumble|crash/i, "Higher volatility means wider ranges and faster moves — size down and respect stops."],
+  [/futures|stock market today|wall street|stocks|shares|markets?/i, "Sets the overnight tone and context going into the New York open."],
+];
+export const whyItMatters = (t) => (WHY.find(([re]) => re.test(t)) || [, "Broad market sentiment for NQ and ES."])[1];
+
+const words = (t) => new Set(t.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 3 && !/^(with|from|after|ahead|amid|that|this|over|into|week|stock|stocks|market|markets|says|futures|shares)$/.test(w)).map((w) => w.replace(/(es|s)$/, "")));
+const similar = (a, b) => { let n = 0; a.forEach((w) => b.has(w) && n++); return n / Math.max(1, Math.min(a.size, b.size)); };
+
+const CACHE = pathTop.join(pathTop.dirname(f2p(import.meta.url)), "cache", "summaries.json");
+let sumCache = null;
+const loadCache = () => { if (sumCache) return sumCache; try { sumCache = JSON.parse(fsTop.readFileSync(CACHE, "utf8")); } catch { sumCache = {}; } return sumCache; };
+const saveCache = () => { try { const now = Date.now(); for (const [k, v] of Object.entries(sumCache)) if (now - v.at > 4 * 864e5) delete sumCache[k]; fsTop.mkdirSync(pathTop.dirname(CACHE), { recursive: true }); fsTop.writeFileSync(CACHE, JSON.stringify(sumCache)); } catch {} };
+
+// curl (built into macOS) copes with the very large headers some news sites send
+const page = (url) => new Promise((res) => execFile("curl", ["-sL", "--max-time", "10", "-A", UA, url], { maxBuffer: 8e6, encoding: "utf8" }, (e, out) => res(e ? "" : out)));
+const BOILER = /not a broker|pays us|affiliate|sign up|subscribe|newsletter|cookie|all rights reserved|click here|download the app|\bad\b feedback|reporting by|editing by|copyright/i;
+const unesc = (s) => decode(s).replace(/[​-‏⁠﻿]/g, "");
+async function summaryOf(link) {
+  const c = loadCache();
+  if (c[link]) return c[link].text;
+  const h = await page(link);
+  let text = "";
+  if (h) {
+    const body = h.slice(Math.max(0, h.indexOf("</head>")));
+    const ps = [...body.matchAll(/<p(?:\s[^>]*)?>((?:(?!<p[\s>])[\s\S]){60,1500}?)<\/p>/g)].map((m) => unesc(m[1])).filter((p) => p.length > 60 && !BOILER.test(p) && !/[{};]{2}/.test(p));
+    for (const p of ps) { if ((text + " " + p).length > 480 && text) break; text = (text + " " + p).trim(); if (text.length > 260) break; }
+    if (!text) text = unesc((h.match(/<meta[^>]+(?:property|name)="(?:og:description|description)"[^>]*content="([^"]*)"/i) || [])[1] || "");
+    text = text.replace(/^[A-Z][a-z]{2} \d{1,2} \((Reuters|AP)\) -\s*/, "");
+    if (text.length > 520) text = text.slice(0, 500).replace(/\s+\S*$/, "") + "…";
+    else if (text && !/[.!?…"”')]$/.test(text)) text = text.replace(/\s+\S*$/, "") + "…";
+  }
+  c[link] = { text, at: Date.now() };
+  return text;
+}
+
+export async function buildTop(items, { n = 20 } = {}) {
+  const now = Date.now();
+  const scored = items.filter((x) => now - x.time < 48 * 36e5 && !NOT_NEWS.test(x.title))
+    .map((x) => ({ x, sc: (WEIGHT[x.cat] || 3) + (x.heads ? 2 : 0) + (x.trusted ? 1.5 : 0) + Math.min(3, (x.title.match(BOOST) || []).length) - (now - x.time) / (8 * 36e5) }))
+    .sort((a, b) => b.sc - a.sc);
+  const picked = [];
+  for (const s of scored) {
+    const w = words(s.x.title);
+    const dup = picked.find((p) => similar(p.w, w) >= 0.5);
+    if (dup) { if (dup.more.length < 2) dup.more.push({ name: s.x.publisher, url: s.x.link }); continue; }
+    picked.push({ ...s, w, more: [] });
+    if (picked.length >= n) break;
+  }
+  const out = [];
+  for (let i = 0; i < picked.length; i += 5) {
+    const part = await Promise.all(picked.slice(i, i + 5).map(async (p) => ({
+      headline: p.x.title, summary: p.x.desc || (await summaryOf(p.x.link)), whyItMatters: whyItMatters(p.x.title), category: p.x.cat,
+      importance: Math.max(1, Math.min(5, Math.round(p.sc / 2.4))), time: p.x.time, publisher: p.x.publisher,
+      sources: [{ name: p.x.publisher || "Source", url: p.x.link }, ...p.more],
+    })));
+    out.push(...part);
+  }
+  saveCache();
+  return out.map((t, i) => ({ ...t, rank: i + 1 }));
 }

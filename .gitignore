@@ -4,4 +4,3 @@ sync/cache/
 .DS_Store
 dashboard/data/news-data.js
 dashboard/data/content.js
-dashboard/data/briefing-data.js

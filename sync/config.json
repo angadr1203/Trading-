@@ -22,13 +22,5 @@
     "model": "claude-opus-5-5",
     "daysBack": 5,
     "maxImages": 8
-  },
-  "briefing": {
-    "timesET": [
-      "07:30",
-      "09:10"
-    ],
-    "maxWebSearches": 8,
-    "model": "claude-opus-5-5"
   }
 }

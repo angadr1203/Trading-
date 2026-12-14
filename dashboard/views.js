@@ -324,7 +324,7 @@
     const iv = setInterval(tick, 1000); tick();
   };
   function homeHeadlines(d) {
-    if (A.BRIEF?.items?.length) return A.BRIEF.items.slice(0, 5).map((it) => `<a href="#news/headlines" style="display:block;color:inherit;text-decoration:none;padding:7px 0;border-bottom:1px solid var(--line)"><div style="font-weight:600;font-size:14px;line-height:1.35">${it.rank}. ${esc(it.headline)}</div><div class="mut" style="font-size:12px;margin-top:2px">${esc(it.whyItMatters || it.summary || "")}</div></a>`).join("");
+    if (d?.top?.length) return d.top.slice(0, 5).map((it) => `<a href="#news/headlines" style="display:block;color:inherit;text-decoration:none;padding:7px 0;border-bottom:1px solid var(--line)"><div style="font-weight:600;font-size:14px;line-height:1.35">${it.rank}. ${esc(it.headline)}</div><div class="mut" style="font-size:12px;margin-top:2px">${esc(it.whyItMatters || "")}</div></a>`).join("");
     const items = (d?.items || []).filter((n) => n.heads && Date.now() - n.time < 18 * 36e5).slice(0, 4);
     if (!items.length) return `<div class="mut" style="font-size:13px">${d?.items?.length ? "Nothing market-moving flagged overnight." : "Headlines appear once the dashboard runs through the launcher."}</div>`;
     return items.map((n) => `<a href="${esc(n.link)}" target="_blank" rel="noopener" style="display:block;color:inherit;text-decoration:none;padding:7px 0;border-bottom:1px solid var(--line)"><div style="font-weight:600;font-size:14px;line-height:1.35">${esc(n.title)}</div><div class="mut" style="font-size:12px;margin-top:2px">${ago(n.time)} · ${esc(n.publisher || "")}</div></a>`).join("");
@@ -600,14 +600,10 @@
     try { const r = await fetch("/api/news" + (force ? "?force=1" : "")); if (r.ok) { const d = await r.json(); if (d.items) return d; } } catch {}
     return A.NEWS;
   }
-  function headlineRow(n) {
-    return `<a class="hl ${n.heads ? "heads" : ""}" href="${esc(n.link)}" ${n.econ ? "" : 'target="_blank" rel="noopener"'}><span class="tm">${ago(n.time)}<br><span class="dim" style="font-size:11px">${esc(A.fmtTime(new Date(n.time), "America/New_York"))} ET</span></span>
-      <span><span class="t">${esc(n.title)}</span><span class="m"><span>${esc(n.publisher || "")}</span>${n.econ ? `<span class="folder ${esc(n.impact)}" style="width:14px;height:11px"></span>` : ""}<span class="chip ${CAT_CHIP[n.cat] || ""}">${esc(CAT_LABEL[n.cat] || "Market")}</span>${(n.tickers || []).slice(0, 4).map((t) => `<span class="dim">${esc(t)}</span>`).join("")}</span></span></a>`;
-  }
   A.VIEWS.news = (main, rest) => {
     const tab = rest[0] === "headlines" ? "headlines" : "calendar";
     const s = S();
-    main.innerHTML = A.topbar("Economics", tab === "calendar" ? "Red and orange folder news for the week. Times in ET with your local time." : "The 20 things moving the Nasdaq and S&P 500 — researched and explained for you.",
+    main.innerHTML = A.topbar("Economics", tab === "calendar" ? "Red and orange folder news for the week. Times in ET with your local time." : "The 20 things moving the Nasdaq and S&P 500, summarised so you don't have to research.",
       `<div class="seg"><button class="${tab === "calendar" ? "on" : ""}" onclick="location.hash='#news/calendar'">Economic calendar</button><button class="${tab === "headlines" ? "on" : ""}" onclick="location.hash='#news/headlines'">Headlines</button></div>`) + `<div id="econ"></div>`;
     A.wireTopbar(main);
     const box = $("#econ", main);
@@ -633,64 +629,44 @@
       if (nextHigh) { const el = $("#nhcd", box); const t = () => { if (!document.body.contains(el)) return clearInterval(iv); el.textContent = cd((new Date(nextHigh.date) - Date.now()) / 60000); }; const iv = setInterval(t, 1000); t(); }
       return;
     }
-    // headlines: the Top-20 briefing (Claude + web search), with a ranked fallback
-    let B = A.BRIEF, status = { running: false, error: null };
+    // headlines: Top 20 stories moving NQ / ES (ranked, summarised, free — no AI)
+    let data = A.NEWS;
     const calEv = (A.CAL.events || []).filter((e) => s.currencies.includes(e.country) && ["High", "Medium"].includes(e.impact) && e.date);
     const upcoming = calEv.filter((e) => new Date(e.date) > Date.now()).sort((a, b) => (a.date < b.date ? -1 : 1));
     const inT = (t) => { const m = Math.round((t - Date.now()) / 60000); return m < 60 ? `in ${m}m` : m < 1440 ? `in ${Math.round(m / 60)}h` : `in ${Math.round(m / 1440)}d`; };
     const dots = (n) => `<span class="imp" title="Importance ${n}/5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
-    const card = (it) => `<article class="bf">
-        <div class="bf-rk num">${it.rank}</div>
-        <div class="bf-b"><div class="bf-m"><span class="chip ${CAT_CHIP[it.category] || ""}">${esc(CAT_LABEL[it.category] || "Market")}</span>${dots(it.importance || 3)}${it.when ? `<span class="mut num" style="font-size:12px">${esc(it.when)}</span>` : ""}</div>
-          <h4>${esc(it.headline)}</h4><p>${esc(it.summary)}</p>
+    const WHY_DATA = "Scheduled red-folder data: expect a volatility spike at the release. Rule: no position open into it.";
+    const card = (it, i) => `<article class="bf">
+        <div class="bf-rk num">${i + 1}</div>
+        <div class="bf-b"><div class="bf-m"><span class="chip ${CAT_CHIP[it.category] || ""}">${esc(CAT_LABEL[it.category] || "Market")}</span>${dots(it.importance || 3)}<span class="mut num" style="font-size:12px">${esc(it.when || (it.time ? `${ago(it.time)} ago · ${it.publisher || ""}` : ""))}</span></div>
+          <h4>${esc(it.headline)}</h4>${it.summary ? `<p>${esc(it.summary)}</p>` : ""}
           ${it.whyItMatters ? `<p class="bf-why"><b>Why it matters for NQ / ES:</b> ${esc(it.whyItMatters)}</p>` : ""}
-          ${(it.sources || []).length ? `<div class="bf-src">${it.sources.slice(0, 3).map((x) => /^https?:/.test(x.url || "") ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name || "Source")} ↗</a>` : `<span>${esc(x.name || "")}</span>`).join("")}</div>` : ""}</div></article>`;
-    // fallback: rank the collected headlines when no AI briefing exists yet
-    const W = { fed: 5, data: 5, policy: 4, tech: 3, market: 3, earnings: 2 };
-    const fallback = (d) => {
-      const seen = new Set();
-      return (d.items || []).filter((n) => Date.now() - n.time < 48 * 36e5).map((n) => ({ n, sc: (W[n.cat] || 2) + (n.heads ? 3 : 0) + (n.trusted ? 1 : 0) - (Date.now() - n.time) / (12 * 36e5) }))
-        .sort((a, b) => b.sc - a.sc).filter(({ n }) => { const k = n.title.toLowerCase().replace(/[^a-z ]/g, "").split(" ").slice(0, 6).join(" "); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 20)
-        .map(({ n }, i) => ({ rank: i + 1, headline: n.title, summary: (n.desc || "").replace(/\s+/g, " ").trim(), whyItMatters: "", category: n.cat, importance: n.heads ? 4 : 3, when: `${ago(n.time)} ago · ${n.publisher || ""}`, sources: [{ name: n.publisher || "Source", url: n.link }] }));
-    };
+          ${(it.sources || []).length ? `<div class="bf-src">${it.sources.slice(0, 3).map((x) => /^https?:|^#/.test(x.url || "") ? `<a href="${esc(x.url)}" ${x.url[0] === "#" ? "" : 'target="_blank" rel="noopener"'}>${esc(x.name || "Source")} ${x.url[0] === "#" ? "→" : "↗"}</a>` : "").join("")}</div>` : ""}</div></article>`;
     const render = () => {
-      const fresh = B && B.items?.length;
-      const items = fresh ? B.items : fallback(A.NEWS);
-      const stTxt = status.running ? `<span class="chip warn">Researching… about 1–3 minutes</span>`
-        : status.error === "needs-key" ? `<span class="chip loss">Needs an Anthropic API key</span>`
-        : status.error === "needs-sdk" ? `<span class="chip loss">Needs one install step</span>`
-        : status.error ? `<span class="chip loss" title="${esc(status.error)}">Last run failed</span>`
-        : fresh ? `<span class="chip acc">Updated ${esc(new Date(B.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}</span>` : "";
+      // today's and tomorrow's red-folder events lead the list, then the top stories
+      const soon = calEv.filter((e) => e.impact === "High" && Date.parse(e.date) > Date.now() - 6 * 36e5 && Date.parse(e.date) < Date.now() + 36 * 36e5).slice(0, 4).map((e) => {
+        const t = new Date(e.date), past = t <= Date.now();
+        return { headline: `${e.title}${past ? (e.actual ? ` came in at ${e.actual}` : " released") : ""}`, category: "data", importance: 5,
+          when: `${fmtDate(A.tzParts(t, "America/New_York").date, { weekday: "short" })} ${A.fmtTime(t, "America/New_York")} ET${past ? "" : " · " + inT(t)}`,
+          summary: `${e.country} red-folder release. Forecast ${e.forecast || "—"}, previous ${e.previous || "—"}${e.actual ? `, actual ${e.actual}` : ""}.`, whyItMatters: WHY_DATA, sources: [{ name: "Economic calendar", url: "#news/calendar" }] };
+      });
+      const items = [...soon, ...(data.top || [])].slice(0, 20);
       box.innerHTML = `<div class="grid g3">
         <div class="span2">
-          <div class="card glow" style="margin-bottom:16px"><div class="between" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">${fresh ? "Today's briefing" : "Top headlines"} <span class="mut" style="font-weight:400;font-size:13px">the ${items.length} things moving NQ / ES</span></h3>${stTxt}</div>
-            <p style="margin:10px 0 0;line-height:1.55">${fresh ? esc(B.overview || "") : `<span class="mut">This list is ranked automatically from news headlines. For the full researched briefing — 20 items, each explained with why it matters for NQ / ES — add an Anthropic API key (see the card on the right).</span>`}</p></div>
-          ${items.map(card).join("") || `<div class="card empty">No briefing yet. Run the dashboard through the launcher (http://localhost:4848) and press “Refresh briefing”.</div>`}
+          <div class="card glow" style="margin-bottom:16px"><div class="between" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">Top ${items.length || 20} <span class="mut" style="font-weight:400;font-size:13px">what's moving NQ / ES right now</span></h3>${data.syncedAt ? `<span class="chip acc">Updated ${esc(new Date(data.syncedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }))}</span>` : ""}</div>
+            <p class="mut" style="margin:8px 0 0;font-size:13px">Ranked by impact on the index — Fed, data, policy, mega-caps and AI first. Opinion pieces, stock picks and duplicates are removed. Each story is summarised from the article itself.</p></div>
+          ${items.map(card).join("") || `<div class="card empty">Stories load when the dashboard runs through the launcher (http://localhost:4848). Press Refresh.</div>`}
         </div>
         <div class="grid" style="align-content:start">
           <div class="card glow"><h3>Economic events ahead <span class="r">red + orange</span></h3>${upcoming.length ? upcoming.slice(0, 10).map((e) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row" style="gap:8px;align-items:flex-start"><span class="folder ${esc(e.impact)}" style="margin-top:4px"></span><span style="flex:1;font-weight:600;font-size:14px">${esc(e.title)}</span></div><div class="mut num" style="font-size:12px;margin:3px 0 0 30px">${esc(fmtDate(A.tzParts(new Date(e.date), "America/New_York").date, { weekday: "short" }))} ${esc(A.fmtTime(new Date(e.date), "America/New_York"))} ET · ${inT(new Date(e.date))} · F ${esc(e.forecast || "—")} · P ${esc(e.previous || "—")}</div></div>`).join("") : `<p class="mut">${A.CAL.events?.length ? "No more red or orange folder events this week." : "The economic calendar hasn't loaded yet — press Sync."}</p>`}<a class="btn sm ghost" href="#news/calendar" style="margin-top:12px">Full economic calendar →</a></div>
-          <div class="card"><h3>Briefing</h3><p class="mut" style="font-size:13px;margin-top:0">Claude reads the morning's market news and this week's calendar, checks the facts with web search, and writes the 20 most important things for NQ / ES. Runs automatically on weekdays at ${esc((status.slots || ["07:30", "09:10"]).join(" and "))} ET.</p>
-            <button class="btn sm" id="bfRun" ${status.running ? "disabled" : ""}>${ICONS.sync}Refresh briefing</button>
-            ${status.error === "needs-key" || status.error === "needs-sdk" || (!fresh && !status.running) ? `<div class="kicker" style="margin:16px 0 6px">Setup (one time)</div><ol class="rv-list" style="font-size:13px;padding-left:18px">${status.error === "needs-sdk" ? `<li>In Terminal run <code>cd ~/Trading/sync && npm install</code></li>` : ""}<li>In Terminal run <code>ant auth login</code> and sign in with a Claude Console account — or put <code>ANTHROPIC_API_KEY=your-key</code> in <code>~/Trading/sync/.env</code>.</li><li>Restart the dashboard server, then press Refresh briefing.</li></ol><p class="mut" style="font-size:12px">Billed per run by Anthropic.</p>` : ""}
-            ${status.error && !/^needs-/.test(status.error) ? `<p class="mut" style="font-size:12px;color:var(--loss)">${esc(status.error)}</p>` : ""}</div>
+          <div class="card"><h3>Sources</h3><p class="mut" style="font-size:13px;margin-top:0">Reuters, Bloomberg, WSJ, Barron's, AP, CNBC, MarketWatch and others via Yahoo Finance, plus Federal Reserve press releases and Google News. Free — refreshes every 5 minutes while open.</p>
+            <button class="btn sm" id="hlRefresh">${ICONS.sync}Refresh</button></div>
         </div></div>`;
-      $("#bfRun", box).onclick = async () => {
-        if (!A.SERVER) return A.toast("Open http://localhost:4848 to run the briefing");
-        status.running = true; render();
-        try { await fetch("/api/briefing", { method: "POST" }); } catch {}
-        poll();
-      };
+      $("#hlRefresh", box).onclick = async (e) => { e.currentTarget.disabled = true; data = await loadNews(true); render(); A.toast(A.SERVER ? "Refreshed" : "Open http://localhost:4848 for live stories"); };
     };
-    let pt;
-    const poll = async () => {
-      clearTimeout(pt);
-      if (!A.SERVER || !document.body.contains(box)) return;
-      try { const r = await fetch("/api/briefing"); if (r.ok) { const d = await r.json(); status = { running: d.running, error: d.error, slots: d.slots }; if (d.briefing?.items?.length) B = d.briefing; } } catch {}
-      render();
-      if (status.running) pt = setTimeout(poll, 5000);
-    };
-    render(); poll();
-    loadNews(false).then((d) => { if (d && d !== A.NEWS && document.body.contains(box)) { A.NEWS.items = d.items; if (!B) render(); } });
+    render();
+    loadNews(false).then((d) => { if (d && d !== data && document.body.contains(box)) { data = d; render(); } });
+    const iv = setInterval(async () => { if (!document.body.contains(box)) return clearInterval(iv); const d = await loadNews(false); if (d?.top) { data = d; render(); } }, 5 * 60000);
   };
 
   // ================================================================ SETTINGS
