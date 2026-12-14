@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIT x AMD 90-day protocol</title>
+<meta name="claude:search" content="A 13-week study and execution tracker for a futures trading framework built on LIT x AMD and 4-hour PO3. Each day shows its tasks, a check-in for rule adherence, emotion and backtest count, and a progress grid. Dark violet mobile app layout, like a training plan or habit tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, severe, disciplined — a training protocol, not a hype page
+   IDEA: a field manual / logbook you open every morning
+   PICTURE: today's mission card + a 91-cell day grid that fills in as you show up
+   COLOUR and TYPE: near-black violet ground, violet dominant, pale lilac support, blood-red accent for rule breaks; Unbounded + Inter
+   LAYOUT: single phone column, tabs: Today / Plan / Rules / Stats */
+:root{color-scheme:dark;--bg:#0c0912;--p1:#151021;--p2:#1d1630;--ln:#2e2447;--ink:#ece6f7;--mut:#9d93b5;--vi:#8b5cf6;--li:#c4b5fd;--rd:#e5484d;--gr:#46a77a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,Inter,sans-serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+.wrap{max-width:720px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 80px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--li);outline-offset:2px}
+.mut{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:8px 0 16px}
+header h1{font-size:clamp(22px,5vw,30px)}
+header .sub{font-size:13px;color:var(--mut);margin-top:6px}
+.daybig{font-family:Unbounded;font-size:clamp(30px,8vw,44px);color:var(--li);white-space:nowrap;text-align:right;line-height:1}
+.daybig small{display:block;font:500 12px Inter;color:var(--mut);margin-top:4px}
+nav{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:8px 0 12px;z-index:5}
+nav button{flex:1;min-height:44px;border:1px solid var(--ln);background:var(--p1);border-radius:10px;font-weight:600;font-size:14px}
+nav button[aria-selected=true]{background:var(--vi);border-color:var(--vi);color:#fff}
+</style>
+<header>
+  <div><h1>LIT x AMD protocol</h1><div class="sub">10am 4H PO3 first · freeze rules · then execute</div></div>
+  <div class="daybig" id="dayN">—<small id="dayLbl"></small></div>
+</header>
+<nav role="tablist">
+  <button data-v="today" aria-selected="true">Today</button>
+  <button data-v="plan">Plan</button>
+  <button data-v="rules">Rules</button>
+  <button data-v="stats">Stats</button>
+</nav>
+
+<style>
+.card{background:var(--p1);border:1px solid var(--ln);border-radius:16px;padding:18px;margin-bottom:14px}
+.ph{display:inline-block;font-size:12px;font-weight:600;color:var(--li);background:var(--p2);border-radius:99px;padding:3px 10px;margin-bottom:10px}
+.card h2{font-size:clamp(20px,4.6vw,26px);margin-bottom:6px}
+.task{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--ln)}
+.task input{width:24px;height:24px;flex:none;accent-color:var(--vi);margin-top:1px}
+.task label{flex:1}
+.task.done label{color:var(--mut);text-decoration:line-through}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.seg button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--ln);background:var(--p2);border-radius:10px}
+.seg button.on{background:var(--vi);border-color:var(--vi);color:#fff}
+.seg button.on.bad{background:var(--rd);border-color:var(--rd)}
+input[type=number],input[type=time],textarea{background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-size:16px}
+input[type=number]{width:96px}
+textarea{width:100%;min-height:76px;resize:vertical}
+.lbl{font-size:13px;font-weight:600;color:var(--mut);width:100%;margin-top:6px}
+.times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.t{background:var(--p2);border-radius:12px;padding:10px 12px}
+.t b{font-family:Unbounded;font-size:18px;white-space:nowrap}
+.t span{display:block;font-size:13px;color:var(--mut)}
+.t.lock{opacity:.45}
+.sync{font-size:13px;color:var(--mut);margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
+.grid i{aspect-ratio:1;border-radius:4px;background:var(--p2)}
+.grid i.y{background:var(--vi)}.grid i.n{background:var(--rd)}.grid i.d{background:#4b3a78}.grid i.now{outline:2px solid var(--li)}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--vi);background:transparent;color:var(--li);font-weight:600}
+</style>
+<section id="v-today">
+  <div class="card" id="todayCard"></div>
+  <div class="card">
+    <h3 style="font-size:17px">Daily check-in</h3>
+    <div class="lbl">Followed every rule today?</div>
+    <div class="row seg" id="ruleSeg"><button data-r="y">Yes</button><button data-r="n">No — broke one</button><button data-r="x">No trading/study day</button></div>
+    <div class="lbl">Emotional control (1 = tilted, 5 = calm, detached)</div>
+    <div class="row seg" id="emoSeg"></div>
+    <div class="row"><div class="lbl">Backtest trades logged today</div><input type="number" id="bt" min="0" inputmode="numeric"></div>
+    <div class="lbl">One line: what pulled at you today?</div>
+    <textarea id="note" placeholder="Hesitated on the 10am entry, moved stop once…"></textarea>
+    <div class="sync" id="sync"></div>
+  </div>
+  <div class="card">
+    <h3 style="font-size:17px">Your windows (4H candle opens)</h3>
+    <p class="mut" style="font-size:14px;margin:6px 0 10px">ET → Calgary time. Faded windows stay parked until the week shown.</p>
+    <div class="times" id="times"></div>
+  </div>
+  <div class="card">
+    <h3 style="font-size:17px">91 days</h3>
+    <p class="mut" style="font-size:14px;margin:6px 0 0">Violet = rules kept · red = rule broken · dim = checked in, no session</p>
+    <div class="grid" id="grid"></div>
+  </div>
+  <div class="card">
+    <h3 style="font-size:17px">Daily reminder</h3>
+    <p class="mut" style="font-size:14px;margin:6px 0 10px">Adds one recurring calendar alert for all 91 days to your phone's calendar.</p>
+    <div class="row"><input type="time" id="remT" value="07:00"><button class="btn" id="icsBtn">Download calendar reminder</button></div>
+    <div class="sync" id="icsMsg"></div>
+  </div>
+</section>
+
+<style>
+.wk{border-top:1px solid var(--ln);padding:14px 0}
+.wk summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline;min-height:44px}
+.wk summary::-webkit-details-marker{display:none}
+.wk .n{font-family:Unbounded;color:var(--li);width:2.4em;flex:none}
+.wk .d{font-size:13px;color:var(--mut);white-space:nowrap;margin-left:auto}
+.wk.cur{background:var(--p2);border-radius:12px;padding:14px 12px;border:0}
+.wk ul{margin:8px 0 0 2.4em;padding-left:18px}
+.wk li{margin:4px 0}
+.del{margin:8px 0 0 2.4em;font-size:14px;color:var(--li)}
+</style>
+<section id="v-plan" hidden>
+  <div class="card"><span class="ph">Mon Dec 14, 2026 → Sun Mar 14, 2027</span>
+    <h2>13 weeks, 3 phases</h2>
+    <p class="mut" style="margin:6px 0 0">Learn &amp; define (1–4) → Prove on data (5–8) → Execute small (9–12) → Review &amp; commit (13).</p>
+    <div id="weeks"></div>
+  </div>
+</section>
+
+<style>
+.rl h3{font-size:16px;margin:18px 0 6px;color:var(--li)}
+.rl ul{margin:0;padding-left:20px}.rl li{margin:6px 0}
+.park{display:flex;gap:8px;margin-top:10px}
+.park input{flex:1;background:var(--p2);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-size:16px}
+.pk{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--ln)}
+.pk button{background:none;border:0;color:var(--mut);min-width:44px;min-height:36px}
+</style>
+<section id="v-rules" hidden>
+  <div class="card rl">
+    <span class="ph">v1 scope — frozen Sun Jan 10</span>
+    <h2>What's in. What waits.</h2>
+    <h3>In v1 (weeks 1–8)</h3>
+    <ul>
+      <li>Bias, narrative and DOL from LIT x AMD on Daily / 4H.</li>
+      <li>One model: the 10am ET 4H PO3 candle (8am Calgary), read as AMD / MMXM.</li>
+      <li>Location: HTF inducement POI with an LTF inducement POI inside it (order block).</li>
+      <li>Entry/targets: OTE of the manipulation leg + STDV projections.</li>
+      <li>Asia 6pm ET (4pm Calgary) model is defined in week 8, backtested before it is traded.</li>
+    </ul>
+    <h3>Parked until the week 13 review</h3>
+    <ul>
+      <li>2pm and 10pm ET windows.</li>
+      <li>OB chains, rejection blocks, 9:30/10am first presented gaps, 3:55 5m highs/lows, volume profile.</li>
+      <li>Any new concept, creator or indicator — it goes in the parking lot below, not into the rules.</li>
+    </ul>
+    <h3>Execution rules</h3>
+    <ul>
+      <li>Max 2 trades a day. Done after 2 losses or any rule break.</li>
+      <li>Weeks 1–8: sim/replay only. Weeks 9–12: one micro or eval account, no size increases.</li>
+      <li>Entry only if every checklist line is a yes. "Almost" is a no.</li>
+      <li>Limit order + stop placed before price arrives. No moving the stop further away.</li>
+      <li>One documented rule change allowed, at the week 7 review, and only from backtest data.</li>
+    </ul>
+    <h3>Week 13 go / no-go (proposed)</h3>
+    <ul>
+      <li>≥100 backtested 10am trades with positive expectancy after commissions.</li>
+      <li>≥30 forward (sim + live) trades taken by the rules.</li>
+      <li>Rule adherence ≥90% over the last 20 sessions.</li>
+      <li>Drawdown stayed inside your prop firm limits the whole time.</li>
+    </ul>
+    <h3>Parking lot</h3>
+    <p class="mut" style="font-size:14px;margin:0">Ideas you want to add. Reviewed only in week 13.</p>
+    <div class="park"><input id="pkIn" placeholder="e.g. add 2pm window"><button class="btn" id="pkAdd">Park</button></div>
+    <div id="pkList"></div>
+  </div>
+</section>
+
+<style>
+.kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kp div{background:var(--p2);border-radius:12px;padding:14px}
+.kp b{display:block;font-family:Unbounded;font-size:clamp(24px,6vw,32px);color:var(--li)}
+.kp span{font-size:13px;color:var(--mut)}
+.bar{height:10px;background:var(--p2);border-radius:99px;overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;background:var(--vi)}
+</style>
+<section id="v-stats" hidden>
+  <div class="card">
+    <h2 style="margin-bottom:12px">Scoreboard</h2>
+    <div class="kp" id="kpis"></div>
+    <div style="margin-top:16px"><div class="lbl" style="margin:0">Backtest toward 100 (10am model)</div><div class="bar"><i id="btBar" style="width:0"></i></div><div class="mut" style="font-size:13px" id="btTxt"></div></div>
+  </div>
+  <div class="card"><h3 style="font-size:17px">Recent notes</h3><div id="notes" class="mut" style="font-size:14px"></div></div>
+</section>
+
+</div>
+<script id="st" type="application/json">{"v":1,"log":{},"park":[],"rem":"07:00"}</script>
+<script>
+{
+const SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML.replace(/^<html[^>]*>/,'<html lang="en">');
+let S;try{S=JSON.parse(document.getElementById('st').textContent)}catch(e){S={v:1,log:{},park:[],rem:'07:00'}}
+try{const L=JSON.parse(localStorage.getItem('litamd')||'null');if(L&&L.log&&Object.keys(L.log).length>Object.keys(S.log).length)S=L}catch(e){}
+const START=new Date(2026,11,14);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const fmt=d=>d.toLocaleDateString('en-CA',{month:'short',day:'numeric'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=new Date();const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+const di=Math.round((today-START)/864e5);
+
+const T={
+ p1:{wd:["Study: next Ursus.nq / kev.futures lesson on this week's topic — rewrite it in your own words in Notion (45 min)","Mark this week's concept on 3 past NQ sessions (30 min)","Write tomorrow's bias + DOL before 8pm; grade today's call","Trading in the Zone: 10 pages + 3-line feelings journal"],
+     sat:["Explain every concept from this week on paper with no notes","2 hours of bar replay applying only this week's concepts","Weekly review: what's still unclear → next week's first lesson"],
+     sun:["Rest. No charts.","15 min: plan next week, read the parking lot, add nothing to the rules"]},
+ p2:{wd:["Bias + DOL written by 7:45am (Calgary)","10am ET window (8–10am Calgary) on SIM only — or replay this morning tonight if you had class","Backtest with the rulebook: log each trade in your Ledger with screenshot (45–60 min)","Post-session check-in: adherence, emotion, one line"],
+     sat:["Backtest block (2 hours)","Weekly stats: win rate, avg R, expectancy, adherence"],
+     sun:["Rest. No charts.","15 min: plan next week"]},
+ p3:{wd:["Pre-session checklist done before 7:50am (Calgary)","Live: 1 micro / eval, max 2 trades, stop after 2 losses or one rule break","Post-session: screenshot, adherence, emotion","Evening: Asia 6pm ET (4pm Calgary) model — sim or backtest (30 min)"],
+     sat:["Weekly stats: live vs backtest expectancy","Adherence over the last 20 sessions — on track for 90%?"],
+     sun:["Rest. No charts.","15 min: plan next week"]},
+ p4:{wd:["Compile all stats: backtest, sim, live, adherence","Score yourself against the go/no-go list (Rules tab)","Go through the parking lot: adopt at most one item, with a test plan"],
+     sat:["Write rulebook v2"],sun:["Commit: 12-month plan written and signed"]}
+};
+const W=[
+ ["p1","Liquidity & inducement",["Liquidity types: breakout, reversal, trend","What inducement (IDM) is and how to identify a valid one","Exam week: on busy days only tasks 1 and 3 count"],"One page of definitions in your own words"],
+ ["p1","LIT structure & HTF narrative",["Valid structure highs/lows under LIT","Daily/4H bias and draw on liquidity","Dec 24–25: thin or closed markets — replay only"],"Bias-call log with at least 5 graded calls"],
+ ["p1","Timeframe alignment + 4H PO3",["HTF inducement POI → LTF inducement POI","The 10am ET 4H candle as AMD / MMXM","Anchoring STDV on the manipulation leg; OTE"],"10 annotated 10am examples: 5 that worked, 5 that failed"],
+ ["p1","Write & freeze rulebook v1",["Write each rule: bias, window, POI, entry, stop, target, invalidation","Pilot 20 backtest trades to find vague rules and fix them","Freeze Sunday Jan 10 — no edits after"],"Rulebook v1 + one-page checklist"],
+ ["p2","Backtest block 1",["Winter term starts: fit backtesting into evenings","35 trades logged","Sim the live 10am window when your timetable allows"],"35 trades in the Ledger"],
+ ["p2","Backtest block 2",["70 trades cumulative","Track adherence on sim, not P&L"],"70 trades in the Ledger"],
+ ["p2","Backtest block 3 + review",["100 trades cumulative","Stats review: expectancy, avg R, worst losing streak","One documented rule change allowed → v1.1"],"100-trade stats sheet"],
+ ["p2","Define the Asia 6pm model",["Same framework applied to the 6pm ET (4pm Calgary) 4H candle","30 pilot backtest trades","NY 10am sim continues"],"Asia rules v1 + 30 trades"],
+ ["p3","Live small begins",["NY 10am live on one micro / eval","Asia model: backtest to 60 trades"],"First 5 live sessions with full check-ins"],
+ ["p3","Live small",["No size changes","Asia model on sim"],"10 live sessions logged"],
+ ["p3","Live small",["Read your 20-session adherence number honestly"],"Adherence % calculated"],
+ ["p3","Live small + compile",["Last week of data collection","Export all stats from the Ledger"],"All numbers in one place"],
+ ["p4","Review & commit",["Go / no-go against the Rules tab criteria","Decide whether 2pm and 10pm windows earn a test","Rulebook v2"],"Decision + 12-month commitment"]
+];
+const PH={p1:"Phase 1 · Learn & define",p2:"Phase 2 · Prove on data",p3:"Phase 3 · Execute small",p4:"Review & commit"};
+
+function tasksFor(i){if(i<0||i>90)return null;const w=Math.floor(i/7),dow=add(START,i).getDay(),t=T[W[w][0]];return {w,list:dow===6?t.sat:dow===0?t.sun:t.wd}}
+
+let timer;
+const sync=document.getElementById('sync');
+function save(){try{localStorage.setItem('litamd',JSON.stringify(S))}catch(e){}clearTimeout(timer);sync.textContent='Saving…';timer=setTimeout(pub,1500)}
+async function pub(){
+  const html=SRC.replace(/(<script id="st" type="application\/json">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+JSON.stringify(S).replace(/</g,'\\u003c')+b);
+  try{const a=await claude.use('artifact');if(!a){sync.textContent='Saved on this device only.';return}await a.publish(html);sync.textContent='Synced to all your devices.'}catch(e){sync.textContent='Saved on this device; sync failed ('+(e&&e.code||'error')+').'}
+}
+const L=()=>S.log[key(today)]||(S.log[key(today)]={t:[]});
+
+function renderToday(){
+  const n=document.getElementById('dayN'),dl=document.getElementById('dayLbl'),c=document.getElementById('todayCard');
+  if(di<0){n.firstChild.textContent=-di+'d';dl.textContent='until Day 1 (Mon Dec 14)';c.innerHTML='<span class="ph">Starts Monday</span><h2>Before Day 1</h2><p class="mut">Set up: Notion study page, Ledger columns for this model, Trading in the Zone ready, YouTube playlists of Ursus.nq and kev.futures saved in order. Then sleep.</p>';return}
+  if(di>90){n.firstChild.textContent='Done';dl.textContent='91 days complete';c.innerHTML='<h2>Protocol complete</h2><p class="mut">Run the Stats tab against the go/no-go list.</p>';return}
+  const {w,list}=tasksFor(di);const x=W[w];
+  n.firstChild.textContent='Day '+(di+1);dl.textContent='Week '+(w+1)+' of 13 · '+today.toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'});
+  const l=L();
+  c.innerHTML='<span class="ph">'+PH[x[0]]+'</span><h2>'+esc(x[1])+'</h2><p class="mut" style="margin:0 0 6px;font-size:14px">Deliverable this week: '+esc(x[3])+'</p>'+
+   list.map((t,k)=>'<div class="task'+(l.t.includes(k)?' done':'')+'"><input type="checkbox" id="tk'+k+'" data-k="'+k+'"'+(l.t.includes(k)?' checked':'')+'><label for="tk'+k+'">'+esc(t)+'</label></div>').join('');
+  c.querySelectorAll('input').forEach(b=>b.onchange=()=>{const k=+b.dataset.k,l=L();l.t=b.checked?[...new Set([...l.t,k])]:l.t.filter(v=>v!==k);b.parentNode.classList.toggle('done',b.checked);save();renderGrid();renderStats()});
+  document.querySelectorAll('#ruleSeg button').forEach(b=>{b.className=(l.r===b.dataset.r?'on':'')+(b.dataset.r==='n'?' bad':'')});
+  document.getElementById('emoSeg').innerHTML=[1,2,3,4,5].map(v=>'<button data-e="'+v+'" class="'+(l.e===v?'on':'')+'">'+v+'</button>').join('');
+  document.querySelectorAll('#emoSeg button').forEach(b=>b.onclick=()=>{L().e=+b.dataset.e;save();renderToday();renderStats()});
+  document.getElementById('bt').value=l.bt??'';document.getElementById('note').value=l.n||'';
+}
+document.querySelectorAll('#ruleSeg button').forEach(b=>b.onclick=()=>{if(di<0||di>90)return;L().r=b.dataset.r;save();renderToday();renderGrid();renderStats()});
+document.getElementById('bt').oninput=e=>{if(di<0||di>90)return;const v=parseInt(e.target.value,10);L().bt=isNaN(v)?undefined:Math.max(0,v);save();renderStats()};
+document.getElementById('note').oninput=e=>{if(di<0||di>90)return;L().n=e.target.value.slice(0,400);save()};
+
+function renderTimes(){
+  const rows=[["10:00 ET","8:00 Calgary","NY · v1 model",1],["6:00 PM ET","4:00 PM Calgary","Asia · from week 8",8],["2:00 PM ET","12:00 PM Calgary","NY · parked",14],["10:00 PM ET","8:00 PM Calgary","Asia · parked",14]];
+  const wk=di<0?0:Math.floor(di/7)+1;
+  document.getElementById('times').innerHTML=rows.map(r=>'<div class="t'+(wk<r[3]?' lock':'')+'"><b>'+r[1]+'</b><span>'+r[0]+' · '+r[2]+'</span></div>').join('');
+}
+function renderGrid(){
+  let h='';for(let i=0;i<91;i++){const l=S.log[key(add(START,i))];let c='';if(l){c=l.r==='y'?'y':l.r==='n'?'n':(l.r||l.t&&l.t.length)?'d':''}h+='<i class="'+c+(i===di?' now':'')+'" title="'+fmt(add(START,i))+'"></i>'}
+  document.getElementById('grid').innerHTML=h;
+}
+function renderPlan(){
+  const cw=di<0?-1:Math.floor(di/7);
+  document.getElementById('weeks').innerHTML=W.map((x,i)=>{const a=add(START,i*7),b=add(a,6);return '<details class="wk'+(i===cw?' cur':'')+'"'+(i===cw?' open':'')+'><summary><span class="n">W'+(i+1)+'</span><b>'+esc(x[1])+'</b><span class="d">'+fmt(a)+'–'+fmt(b)+'</span></summary><ul>'+x[2].map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul><div class="del">Deliverable: '+esc(x[3])+'</div></details>'}).join('');
+}
+function renderPark(){
+  document.getElementById('pkList').innerHTML=S.park.map((p,i)=>'<div class="pk"><span>'+esc(p)+'</span><button data-i="'+i+'" aria-label="Remove">✕</button></div>').join('')||'<p class="mut" style="font-size:14px">Empty. Good.</p>';
+  document.querySelectorAll('#pkList button').forEach(b=>b.onclick=()=>{S.park.splice(+b.dataset.i,1);save();renderPark()});
+}
+document.getElementById('pkAdd').onclick=()=>{const i=document.getElementById('pkIn'),v=i.value.trim();if(!v)return;S.park.push(v.slice(0,160));i.value='';save();renderPark()};
+function renderStats(){
+  const ls=Object.entries(S.log);const tr=ls.filter(([k,l])=>l.r==='y'||l.r==='n');const y=tr.filter(([k,l])=>l.r==='y').length;
+  const last20=tr.sort((a,b)=>a[0]<b[0]?-1:1).slice(-20);const a20=last20.length?Math.round(100*last20.filter(([k,l])=>l.r==='y').length/last20.length):null;
+  const em=ls.filter(([k,l])=>l.e).map(([k,l])=>l.e);const bt=ls.reduce((s,[k,l])=>s+(l.bt||0),0);
+  let st=0;for(let i=Math.min(di,90);i>=0;i--){const l=S.log[key(add(START,i))];if(l&&((l.t&&l.t.length)||l.r))st++;else if(i!==di)break}
+  document.getElementById('kpis').innerHTML=[[st+'d','Current streak'],[tr.length?Math.round(100*y/tr.length)+'%':'—','Rule adherence, all'],[a20==null?'—':a20+'%','Adherence, last 20'],[em.length?(em.reduce((a,b)=>a+b,0)/em.length).toFixed(1):'—','Avg emotional control']].map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('');
+  document.getElementById('btBar').style.width=Math.min(100,bt)+'%';document.getElementById('btTxt').textContent=bt+' of 100 logged';
+  const ns=ls.filter(([k,l])=>l.n).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,8);
+  document.getElementById('notes').innerHTML=ns.map(([k,l])=>'<p style="margin:8px 0"><b style="color:var(--ink)">'+k.slice(5)+'</b> · '+esc(l.n)+'</p>').join('')||'No notes yet.';
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));['today','plan','rules','stats'].forEach(v=>document.getElementById('v-'+v).hidden=v!==b.dataset.v)});
+
+const remT=document.getElementById('remT');remT.value=S.rem||'07:00';
+remT.onchange=()=>{S.rem=remT.value;save()};
+document.getElementById('icsBtn').onclick=async()=>{
+  const msg=document.getElementById('icsMsg');const [h,m]=(remT.value||'07:00').split(':');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//LITAMD//Protocol//EN','BEGIN:VEVENT','UID:litamd-protocol-daily@claude','DTSTAMP:20261211T000000Z','DTSTART;TZID=America/Edmonton:20261214T'+h+m+'00','DURATION:PT30M','RRULE:FREQ=DAILY;UNTIL=20270315T065959Z','SUMMARY:LIT x AMD — today\'s study','DESCRIPTION:Open the protocol app and do today\'s tasks. Check in before bed.','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:LIT x AMD study','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  try{const d=await claude.use('downloads');if(!d){msg.textContent='Downloads are not available in this view. Use the calendar file sent in the chat.';return}await d.save({filename:'LIT AMD daily reminder.ics',data:ics});msg.textContent='Saved. Open the file to add it to your calendar.'}catch(e){msg.textContent='Download was declined or failed. Use the calendar file sent in the chat.'}
+};
+
+renderToday();renderTimes();renderGrid();renderPlan();renderPark();renderStats();
+}
+</script>
+</body>
+</html>
