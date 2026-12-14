@@ -1,0 +1,407 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// Session boxes adapted from "ICT Killzones & Pivots [TFO]" © tradeforopp (MPL 2.0).
+// AR15.NQ Master Suite: session boxes, 3:55 PM 5m high / low, key opens, AG FX watermark.
+// Nothing here is a trade signal. Times are New York (America/New_York).
+//@version=6
+indicator("AR15.NQ Master Suite", "AR15.NQ", overlay = true, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
+
+string ET = "America/New_York"
+
+// ═════════════════════════════ HELPERS
+sizeOf(string s) =>
+    s == "Tiny" ? size.tiny : s == "Huge" ? size.huge : s == "Large" ? size.large : s == "Normal" ? size.normal : size.small
+
+styleOf(string s) =>
+    s == "Dashed" ? line.style_dashed : s == "Dotted" ? line.style_dotted : line.style_solid
+
+etMin(int t) =>
+    hour(t, ET) * 60 + minute(t, ET)
+
+get_size(x) =>
+    result = switch x
+        'Auto' => size.auto
+        'Tiny' => size.tiny
+        'Small' => size.small
+        'Normal' => size.normal
+        'Large' => size.large
+        'Huge' => size.huge
+
+// ═════════════════════════════ INPUTS: SESSIONS (from KZP [TFO])
+var g_KZ            = "1. Sessions (killzones)"
+show_kz             = input.bool(true, "Show Boxes", tooltip = "Killzone session times follow the Timezone setting below", group = g_KZ)
+max_days            = input.int(3, "Session Limit", 1, tooltip = "Only this many boxes are kept for each killzone", group = g_KZ)
+use_kz1             = input.bool(true, "", inline = "KZ1", group = g_KZ)
+kz1_color           = input.color(color.new(color.blue, 60), "", inline = "KZ1", group = g_KZ)
+kz1_txt             = input.string("ASIA", "", inline = "KZ1", group = g_KZ)
+kz1_session         = input.session("2000-0000", "", inline = "KZ1", group = g_KZ)
+use_kz2             = input.bool(true, "", inline = "KZ2", group = g_KZ)
+kz2_color           = input.color(color.new(color.red, 60), "", inline = "KZ2", group = g_KZ)
+kz2_txt             = input.string("LNDN", "", inline = "KZ2", group = g_KZ)
+kz2_session         = input.session("0200-0500", "", inline = "KZ2", group = g_KZ)
+use_kz3             = input.bool(true, "", inline = "KZ3", group = g_KZ)
+kz3_color           = input.color(color.new(color.teal, 60), "", inline = "KZ3", group = g_KZ)
+kz3_txt             = input.string("NYAM", "", inline = "KZ3", group = g_KZ)
+kz3_session         = input.session("0930-1100", "", inline = "KZ3", group = g_KZ)
+use_kz4             = input.bool(false, "", inline = "KZ4", group = g_KZ)
+kz4_color           = input.color(color.new(color.orange, 60), "", inline = "KZ4", group = g_KZ)
+kz4_txt             = input.string("NYL", "", inline = "KZ4", group = g_KZ)
+kz4_session         = input.session("1200-1300", "", inline = "KZ4", group = g_KZ)
+use_kz5             = input.bool(true, "", inline = "KZ5", group = g_KZ)
+kz5_color           = input.color(color.new(color.fuchsia, 60), "", inline = "KZ5", group = g_KZ)
+kz5_txt             = input.string("NYPM", "", inline = "KZ5", group = g_KZ)
+kz5_session         = input.session("1330-1600", "", inline = "KZ5", group = g_KZ)
+use_kz6             = input.bool(false, "", inline = "KZ6", group = g_KZ)
+kz6_color           = input.color(color.new(color.black, 60), "", inline = "KZ6", group = g_KZ)
+kz6_txt             = input.string("RTH", "", inline = "KZ6", group = g_KZ)
+kz6_session         = input.session("0930-1600", "", inline = "KZ6", group = g_KZ)
+kz_names            = input.bool(true, "Session Name In Box", inline = "KZN", group = g_KZ)
+kz_name_col         = input.color(color.gray, "", inline = "KZN", group = g_KZ)
+gmt_tz              = input.string('America/New_York', "Timezone", options = ['America/New_York','GMT-12','GMT-11','GMT-10','GMT-9','GMT-8','GMT-7','GMT-6','GMT-5','GMT-4','GMT-3','GMT-2','GMT-1','GMT+0','GMT+1','GMT+2','GMT+3','GMT+4','GMT+5','GMT+6','GMT+7','GMT+8','GMT+9','GMT+10','GMT+11','GMT+12','GMT+13','GMT+14'], tooltip = "Note GMT is not adjusted to reflect Daylight Saving Time changes", group = g_KZ)
+lbl_size            = get_size(input.string('Tiny', "Label Size", options = ['Auto', 'Tiny', 'Small', 'Normal', 'Large', 'Huge'], group = g_KZ))
+tf_limit            = input.timeframe("30", "Timeframe Limit", tooltip = "Boxes will not appear on timeframes greater than or equal to this", group = g_KZ)
+
+// ═════════════════════════════ INPUTS: 3:55
+string G_355 = "2. 3:55 PM 5m candle high / low"
+bool   c355On = input.bool(true, "Show 3:55 highs / lows", group = G_355, tooltip = "High and low of the 15:55-16:00 ET 5-minute candle. Lines extend right indefinitely.")
+int    c355N  = input.int(3, "Days to show (incl. latest)", minval = 1, maxval = 30, group = G_355)
+bool   cH_on = input.bool(true, "3:55 high", inline = "cH", group = G_355)
+color  cH_lc = input.color(#aa00ff, "", inline = "cH", group = G_355)
+string cH_ls = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "cH", group = G_355)
+int    cH_lw = input.int(1, "", minval = 1, maxval = 6, inline = "cH", group = G_355)
+bool   cL_on = input.bool(true, "3:55 low", inline = "cL", group = G_355)
+color  cL_lc = input.color(#aa00ff, "", inline = "cL", group = G_355)
+string cL_ls = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "cL", group = G_355)
+int    cL_lw = input.int(1, "", minval = 1, maxval = 6, inline = "cL", group = G_355)
+
+// ═════════════════════════════ INPUTS: KEY OPENS
+string G_KO = "3. Key opens (current period)"
+bool   koOn   = input.bool(true, "Show key opens", group = G_KO, tooltip = "Yearly / monthly / weekly / daily = open of the current 12M / M / W / D bar (CME NQ daily bar opens 18:00 ET). Time opens = open of the 1m candle at that time, current trading day only. Lines extend right indefinitely; labels sit a set number of bars right of the current candle.")
+string koSize = input.string("Small", "Label size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], group = G_KO)
+int    koBars = input.int(10, "Labels: bars right of the current candle", minval = 0, maxval = 450, group = G_KO)
+bool   kY_on = input.bool(true, "Yearly open", inline = "kY1", group = G_KO)
+color  kY_lc = input.color(#d50000, "", inline = "kY1", group = G_KO)
+string kY_ls = input.string("Dashed", "", options = ["Solid", "Dashed", "Dotted"], inline = "kY1", group = G_KO)
+int    kY_lw = input.int(2, "", minval = 1, maxval = 6, inline = "kY1", group = G_KO)
+bool   kY_lb = input.bool(true, "    label", inline = "kY2", group = G_KO)
+string kY_tx = input.string("Yearly Open", "", inline = "kY2", group = G_KO)
+color  kY_tc = input.color(#d50000, "", inline = "kY2", group = G_KO)
+bool   kM_on = input.bool(true, "Monthly open", inline = "kM1", group = G_KO)
+color  kM_lc = input.color(#ef6c00, "", inline = "kM1", group = G_KO)
+string kM_ls = input.string("Dashed", "", options = ["Solid", "Dashed", "Dotted"], inline = "kM1", group = G_KO)
+int    kM_lw = input.int(2, "", minval = 1, maxval = 6, inline = "kM1", group = G_KO)
+bool   kM_lb = input.bool(true, "    label", inline = "kM2", group = G_KO)
+string kM_tx = input.string("Monthly Open", "", inline = "kM2", group = G_KO)
+color  kM_tc = input.color(#ef6c00, "", inline = "kM2", group = G_KO)
+bool   kW_on = input.bool(true, "Weekly open", inline = "kW1", group = G_KO)
+color  kW_lc = input.color(#f9a825, "", inline = "kW1", group = G_KO)
+string kW_ls = input.string("Dashed", "", options = ["Solid", "Dashed", "Dotted"], inline = "kW1", group = G_KO)
+int    kW_lw = input.int(1, "", minval = 1, maxval = 6, inline = "kW1", group = G_KO)
+bool   kW_lb = input.bool(true, "    label", inline = "kW2", group = G_KO)
+string kW_tx = input.string("Weekly Open", "", inline = "kW2", group = G_KO)
+color  kW_tc = input.color(#f9a825, "", inline = "kW2", group = G_KO)
+bool   kD_on = input.bool(true, "Daily open", inline = "kD1", group = G_KO)
+color  kD_lc = input.color(#616161, "", inline = "kD1", group = G_KO)
+string kD_ls = input.string("Dashed", "", options = ["Solid", "Dashed", "Dotted"], inline = "kD1", group = G_KO)
+int    kD_lw = input.int(1, "", minval = 1, maxval = 6, inline = "kD1", group = G_KO)
+bool   kD_lb = input.bool(true, "    label", inline = "kD2", group = G_KO)
+string kD_tx = input.string("Daily Open", "", inline = "kD2", group = G_KO)
+color  kD_tc = input.color(#616161, "", inline = "kD2", group = G_KO)
+bool   k00_on = input.bool(true, "Midnight open", inline = "k001", group = G_KO)
+color  k00_lc = input.color(#2962ff, "", inline = "k001", group = G_KO)
+string k00_ls = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "k001", group = G_KO)
+int    k00_lw = input.int(1, "", minval = 1, maxval = 6, inline = "k001", group = G_KO)
+bool   k00_lb = input.bool(true, "    label", inline = "k002", group = G_KO)
+string k00_tx = input.string("Midnight", "", inline = "k002", group = G_KO)
+color  k00_tc = input.color(#2962ff, "", inline = "k002", group = G_KO)
+bool   k10_on = input.bool(true, "10:00 open", inline = "k101", group = G_KO)
+color  k10_lc = input.color(#616161, "", inline = "k101", group = G_KO)
+string k10_ls = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "k101", group = G_KO)
+int    k10_lw = input.int(1, "", minval = 1, maxval = 6, inline = "k101", group = G_KO)
+bool   k10_lb = input.bool(true, "    label", inline = "k102", group = G_KO)
+string k10_tx = input.string("10:00", "", inline = "k102", group = G_KO)
+color  k10_tc = input.color(#616161, "", inline = "k102", group = G_KO)
+bool   k83_on = input.bool(true, "08:30 open", inline = "k831", group = G_KO)
+color  k83_lc = input.color(#616161, "", inline = "k831", group = G_KO)
+string k83_ls = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "k831", group = G_KO)
+int    k83_lw = input.int(1, "", minval = 1, maxval = 6, inline = "k831", group = G_KO)
+bool   k83_lb = input.bool(true, "    label", inline = "k832", group = G_KO)
+string k83_tx = input.string("8:30", "", inline = "k832", group = G_KO)
+color  k83_tc = input.color(#616161, "", inline = "k832", group = G_KO)
+bool   k93_on = input.bool(true, "09:30 open", inline = "k931", group = G_KO)
+color  k93_lc = input.color(#616161, "", inline = "k931", group = G_KO)
+string k93_ls = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "k931", group = G_KO)
+int    k93_lw = input.int(1, "", minval = 1, maxval = 6, inline = "k931", group = G_KO)
+bool   k93_lb = input.bool(true, "    label", inline = "k932", group = G_KO)
+string k93_tx = input.string("9:30", "", inline = "k932", group = G_KO)
+color  k93_tc = input.color(#616161, "", inline = "k932", group = G_KO)
+int    kx1_h = input.int(7, "Extra open 1 time (hour : minute)", minval = 0, maxval = 23, inline = "kx10", group = G_KO)
+int    kx1_m = input.int(0, "", minval = 0, maxval = 59, inline = "kx10", group = G_KO)
+bool   kx1_on = input.bool(false, "Extra open 1", inline = "kx11", group = G_KO)
+color  kx1_lc = input.color(#7b1fa2, "", inline = "kx11", group = G_KO)
+string kx1_ls = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "kx11", group = G_KO)
+int    kx1_lw = input.int(1, "", minval = 1, maxval = 6, inline = "kx11", group = G_KO)
+bool   kx1_lb = input.bool(true, "    label", inline = "kx12", group = G_KO)
+string kx1_tx = input.string("07:00", "", inline = "kx12", group = G_KO)
+color  kx1_tc = input.color(#7b1fa2, "", inline = "kx12", group = G_KO)
+int    kx2_h = input.int(11, "Extra open 2 time (hour : minute)", minval = 0, maxval = 23, inline = "kx20", group = G_KO)
+int    kx2_m = input.int(0, "", minval = 0, maxval = 59, inline = "kx20", group = G_KO)
+bool   kx2_on = input.bool(false, "Extra open 2", inline = "kx21", group = G_KO)
+color  kx2_lc = input.color(#7b1fa2, "", inline = "kx21", group = G_KO)
+string kx2_ls = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "kx21", group = G_KO)
+int    kx2_lw = input.int(1, "", minval = 1, maxval = 6, inline = "kx21", group = G_KO)
+bool   kx2_lb = input.bool(true, "    label", inline = "kx22", group = G_KO)
+string kx2_tx = input.string("11:00", "", inline = "kx22", group = G_KO)
+color  kx2_tc = input.color(#7b1fa2, "", inline = "kx22", group = G_KO)
+int    kx3_h = input.int(13, "Extra open 3 time (hour : minute)", minval = 0, maxval = 23, inline = "kx30", group = G_KO)
+int    kx3_m = input.int(30, "", minval = 0, maxval = 59, inline = "kx30", group = G_KO)
+bool   kx3_on = input.bool(false, "Extra open 3", inline = "kx31", group = G_KO)
+color  kx3_lc = input.color(#7b1fa2, "", inline = "kx31", group = G_KO)
+string kx3_ls = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "kx31", group = G_KO)
+int    kx3_lw = input.int(1, "", minval = 1, maxval = 6, inline = "kx31", group = G_KO)
+bool   kx3_lb = input.bool(true, "    label", inline = "kx32", group = G_KO)
+string kx3_tx = input.string("13:30", "", inline = "kx32", group = G_KO)
+color  kx3_tc = input.color(#7b1fa2, "", inline = "kx32", group = G_KO)
+int    kx4_h = input.int(15, "Extra open 4 time (hour : minute)", minval = 0, maxval = 23, inline = "kx40", group = G_KO)
+int    kx4_m = input.int(0, "", minval = 0, maxval = 59, inline = "kx40", group = G_KO)
+bool   kx4_on = input.bool(false, "Extra open 4", inline = "kx41", group = G_KO)
+color  kx4_lc = input.color(#7b1fa2, "", inline = "kx41", group = G_KO)
+string kx4_ls = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "kx41", group = G_KO)
+int    kx4_lw = input.int(1, "", minval = 1, maxval = 6, inline = "kx41", group = G_KO)
+bool   kx4_lb = input.bool(true, "    label", inline = "kx42", group = G_KO)
+string kx4_tx = input.string("15:00", "", inline = "kx42", group = G_KO)
+color  kx4_tc = input.color(#7b1fa2, "", inline = "kx42", group = G_KO)
+
+
+// ═════════════════════════════ INPUTS: WATERMARK (AG FX - Watermark, ported from Pine v4)
+//text inputs
+string ag_title    = input.string("AG FX TRADING", "Tittle", group = "text")
+string ag_subtitle = input.string("PATIENCE  |  DISCIPLINE  |  FEARLESS", "Subtitle", group = "text")
+//symbol info
+bool   ag_symInfoCheck = input.bool(true, "Show Symbol Info", group = "watermark position")
+//text positioning
+string ag_textVPosition = input.string("top", "Vertical Position", options = ["top", "middle", "bottom"], group = "watermark position")
+string ag_textHPosition = input.string("center", "Horizontal Position", options = ["left", "center", "right"], group = "watermark position")
+//symbol info positioning
+string ag_symVPosition = input.string("bottom", "Vertical Position", options = ["top", "middle", "bottom"], group = "symbol position")
+string ag_symHPosition = input.string("center", "Horizontal Position", options = ["left", "center", "right"], group = "symbol position")
+//cell size
+int    ag_width  = input.int(0, "Width",  minval = 0, maxval = 100, tooltip = "The width of the cell as a % of the indicator's visual space. Optional. By default, auto-adjusts the width based on the text inside the cell. Value 0 has the same effect.", group = "cell size")
+int    ag_height = input.int(0, "Height", minval = 0, maxval = 100, tooltip = "The height of the cell as a % of the indicator's visual space. Optional. By default, auto-adjusts the height based on the text inside of the cell. Value 0 has the same effect.", group = "cell size")
+//title settings
+color  ag_c_title = input.color(#000000, "Title Color", group = "title settings")
+string ag_s_title = input.string("large", "Title Size", options = ["tiny", "small", "normal", "large", "huge", "auto"], group = "title settings")
+string ag_a_title = input.string("center", "Title Alignment", options = ["center", "left", "right"], group = "title settings")
+//subtitle settings
+color  ag_c_subtitle = input.color(#000000b3, "Subitle Color", group = "subtitle settings")
+string ag_s_subtitle = input.string("normal", "Subtitle Size", options = ["tiny", "small", "normal", "large", "huge", "auto"], group = "subtitle settings")
+string ag_a_subtitle = input.string("center", "Subtitle Alignment", options = ["center", "left", "right"], group = "subtitle settings")
+//symbol settings
+color  ag_c_symInfo = input.color(#000000b3, "Subitle Color", group = "symbol settings")
+string ag_s_symInfo = input.string("normal", "Subtitle Size", options = ["tiny", "small", "normal", "large", "huge", "auto"], group = "symbol settings")
+string ag_a_symInfo = input.string("center", "Subtitle Alignment", options = ["center", "left", "right"], group = "symbol settings")
+color  ag_c_bg = input.color(#2962ff00, "Background", group = "background")
+
+// Key-open line length (declared last so existing settings keep their saved values)
+string koLineEnd  = input.string("Bars right of current candle", "Line end", options = ["Bars right of current candle", "Extend infinitely"], group = G_KO)
+int    koLineBars = input.int(10, "Line end: bars right of current candle", minval = 0, maxval = 450, group = G_KO)
+string koLblPos   = input.string("Middle", "Label position", options = ["Middle", "Top", "Bottom"], group = G_KO, tooltip = "Middle: text centred on the line, starting at the label point. Top / Bottom: text above / below the line, ending at the label point.")
+
+// ═════════════════════════════ SESSIONS: killzone boxes (from KZP [TFO])
+type kz
+    string _title
+    color _kz_color
+    box[] _box
+
+var kz1 = kz.new(kz1_txt, kz1_color, array.new_box())
+var kz2 = kz.new(kz2_txt, kz2_color, array.new_box())
+var kz3 = kz.new(kz3_txt, kz3_color, array.new_box())
+var kz4 = kz.new(kz4_txt, kz4_color, array.new_box())
+var kz5 = kz.new(kz5_txt, kz5_color, array.new_box())
+var kz6 = kz.new(kz6_txt, kz6_color, array.new_box())
+
+t_kz1 = not na(time("", kz1_session, gmt_tz))
+t_kz2 = not na(time("", kz2_session, gmt_tz))
+t_kz3 = not na(time("", kz3_session, gmt_tz))
+t_kz4 = not na(time("", kz4_session, gmt_tz))
+t_kz5 = not na(time("", kz5_session, gmt_tz))
+t_kz6 = not na(time("", kz6_session, gmt_tz))
+
+manage_kz(kz k, bool use, bool t) =>
+    if timeframe.in_seconds("") <= timeframe.in_seconds(tf_limit) and use and show_kz
+        if t and not t[1]
+            color c = k._kz_color
+            k._box.unshift(box.new(time, high, time, low, xloc = xloc.bar_time, border_color = c, bgcolor = c, text = kz_names ? k._title : "", text_color = kz_name_col, text_size = lbl_size, text_halign = text.align_left, text_valign = text.align_top))
+            if k._box.size() > max_days
+                box.delete(k._box.pop())
+        if t and k._box.size() > 0
+            box b = k._box.get(0)
+            b.set_right(time)
+            b.set_top(math.max(b.get_top(), high))
+            b.set_bottom(math.min(b.get_bottom(), low))
+    true
+
+manage_kz(kz1, use_kz1, t_kz1)
+manage_kz(kz2, use_kz2, t_kz2)
+manage_kz(kz3, use_kz3, t_kz3)
+manage_kz(kz4, use_kz4, t_kz4)
+manage_kz(kz5, use_kz5, t_kz5)
+manage_kz(kz6, use_kz6, t_kz6)
+
+// ═════════════════════════════ HIGHER / LOWER TIMEFRAME DATA
+f355() =>
+    var float h = na
+    var float l = na
+    var int   t = na
+    if hour(time, ET) == 15 and minute(time, ET) == 55
+        h := high
+        l := low
+        t := time
+    [h, l, t]
+
+fOpensT() =>
+    var float v1 = na
+    var int   t1 = na
+    var float v2 = na
+    var int   t2 = na
+    var float v3 = na
+    var int   t3 = na
+    var float v4 = na
+    var int   t4 = na
+    var float v5 = na
+    var int   t5 = na
+    var float v6 = na
+    var int   t6 = na
+    var float v7 = na
+    var int   t7 = na
+    var float v8 = na
+    var int   t8 = na
+    int em = etMin(time)
+    if em == 0
+        v1 := open
+        t1 := time
+    if em == 600
+        v2 := open
+        t2 := time
+    if em == 510
+        v3 := open
+        t3 := time
+    if em == 570
+        v4 := open
+        t4 := time
+    if em == kx1_h * 60 + kx1_m
+        v5 := open
+        t5 := time
+    if em == kx2_h * 60 + kx2_m
+        v6 := open
+        t6 := time
+    if em == kx3_h * 60 + kx3_m
+        v7 := open
+        t7 := time
+    if em == kx4_h * 60 + kx4_m
+        v8 := open
+        t8 := time
+    [v1, t1, v2, t2, v3, t3, v4, t4, v5, t5, v6, t6, v7, t7, v8, t8]
+
+[h355, l355, t355] = request.security(syminfo.tickerid, "5", f355(), lookahead = barmerge.lookahead_off)
+[o1, ot1, o2, ot2, o3, ot3, o4, ot4, o5, ot5, o6, ot6, o7, ot7, o8, ot8] = request.security(syminfo.tickerid, "1", fOpensT(), lookahead = barmerge.lookahead_off)
+// Current D / W / M / 12M bar open. Open and time are known when the bar starts, so lookahead_on does not repaint here.
+[dOpen, dayStart] = request.security(syminfo.tickerid, "D", [open, time], lookahead = barmerge.lookahead_on)
+[wOpen, weekStart]  = request.security(syminfo.tickerid, "W", [open, time], lookahead = barmerge.lookahead_on)
+[mOpen, monthStart] = request.security(syminfo.tickerid, "M", [open, time], lookahead = barmerge.lookahead_on)
+[yOpen, yearStart]  = request.security(syminfo.tickerid, "12M", [open, time], lookahead = barmerge.lookahead_on)
+
+int barMs = timeframe.in_seconds() * 1000
+var int firstTime = time
+
+// ═════════════════════════════ 3:55 PM 5m HIGH / LOW (rays)
+var array<line> l355H = array.new<line>()
+var array<line> l355L = array.new<line>()
+var int last355 = na
+if c355On and not na(t355)
+    int x1 = math.max(int(t355), firstTime)
+    if na(last355) or t355 != last355
+        last355 := int(t355)
+        if cH_on
+            l355H.push(line.new(x1, h355, x1 + 300000, h355, xloc = xloc.bar_time, extend = extend.right, color = cH_lc, width = cH_lw, style = styleOf(cH_ls)))
+            if l355H.size() > c355N
+                line.delete(l355H.shift())
+        if cL_on
+            l355L.push(line.new(x1, l355, x1 + 300000, l355, xloc = xloc.bar_time, extend = extend.right, color = cL_lc, width = cL_lw, style = styleOf(cL_ls)))
+            if l355L.size() > c355N
+                line.delete(l355L.shift())
+    else
+        if l355H.size() > 0
+            line ln = l355H.last()
+            ln.set_y1(h355)
+            ln.set_y2(h355)
+        if l355L.size() > 0
+            line ln = l355L.last()
+            ln.set_y1(l355)
+            ln.set_y2(l355)
+
+// ═════════════════════════════ KEY OPENS (rays; labels N bars right of the current candle; rebuilt on the last bar)
+var array<line>  koL = array.new<line>()
+var array<label> koT = array.new<label>()
+
+koDraw(bool show, int x1, float y, color lc, string ls, int lw, bool lb, string txt, color tc) =>
+    if show and not na(x1) and not na(y)
+        int xs = math.max(x1, firstTime)
+        bool inf = koLineEnd == "Extend infinitely"
+        int x2 = inf ? xs + barMs : math.max(time + koLineBars * barMs, xs + barMs)
+        koL.push(line.new(xs, y, x2, y, xloc = xloc.bar_time, extend = inf ? extend.right : extend.none, color = lc, width = lw, style = styleOf(ls)))
+        if lb
+            koT.push(label.new(time + koBars * barMs, y, txt, xloc = xloc.bar_time, style = koLblPos == "Top" ? label.style_label_lower_right : koLblPos == "Bottom" ? label.style_label_upper_right : label.style_label_left, color = color.new(lc, 100), textcolor = tc, size = sizeOf(koSize)))
+    true
+
+if barstate.islast
+    for ln in koL
+        line.delete(ln)
+    koL.clear()
+    for lb in koT
+        label.delete(lb)
+    koT.clear()
+    if koOn
+        int curDay = int(dayStart)
+        koDraw(kY_on, int(yearStart), yOpen, kY_lc, kY_ls, kY_lw, kY_lb, kY_tx, kY_tc)
+        koDraw(kM_on, int(monthStart), mOpen, kM_lc, kM_ls, kM_lw, kM_lb, kM_tx, kM_tc)
+        koDraw(kW_on, int(weekStart), wOpen, kW_lc, kW_ls, kW_lw, kW_lb, kW_tx, kW_tc)
+        koDraw(kD_on, int(dayStart), dOpen, kD_lc, kD_ls, kD_lw, kD_lb, kD_tx, kD_tc)
+        if not na(ot1) and ot1 >= curDay
+            koDraw(k00_on, int(ot1), o1, k00_lc, k00_ls, k00_lw, k00_lb, k00_tx, k00_tc)
+        if not na(ot2) and ot2 >= curDay
+            koDraw(k10_on, int(ot2), o2, k10_lc, k10_ls, k10_lw, k10_lb, k10_tx, k10_tc)
+        if not na(ot3) and ot3 >= curDay
+            koDraw(k83_on, int(ot3), o3, k83_lc, k83_ls, k83_lw, k83_lb, k83_tx, k83_tc)
+        if not na(ot4) and ot4 >= curDay
+            koDraw(k93_on, int(ot4), o4, k93_lc, k93_ls, k93_lw, k93_lb, k93_tx, k93_tc)
+        if not na(ot5) and ot5 >= curDay
+            koDraw(kx1_on, int(ot5), o5, kx1_lc, kx1_ls, kx1_lw, kx1_lb, kx1_tx, kx1_tc)
+        if not na(ot6) and ot6 >= curDay
+            koDraw(kx2_on, int(ot6), o6, kx2_lc, kx2_ls, kx2_lw, kx2_lb, kx2_tx, kx2_tc)
+        if not na(ot7) and ot7 >= curDay
+            koDraw(kx3_on, int(ot7), o7, kx3_lc, kx3_ls, kx3_lw, kx3_lb, kx3_tx, kx3_tc)
+        if not na(ot8) and ot8 >= curDay
+            koDraw(kx4_on, int(ot8), o8, kx4_lc, kx4_ls, kx4_lw, kx4_lb, kx4_tx, kx4_tc)
+
+
+// ═════════════════════════════ WATERMARK (AG FX - Watermark, ported from Pine v4)
+agPos(string v, string h) =>
+    v == "top" ? (h == "left" ? position.top_left : h == "right" ? position.top_right : position.top_center) : v == "middle" ? (h == "left" ? position.middle_left : h == "right" ? position.middle_right : position.middle_center) : (h == "left" ? position.bottom_left : h == "right" ? position.bottom_right : position.bottom_center)
+
+agSize(string s) =>
+    s == "tiny" ? size.tiny : s == "small" ? size.small : s == "normal" ? size.normal : s == "large" ? size.large : s == "huge" ? size.huge : size.auto
+
+agAlign(string a) =>
+    a == "left" ? text.align_left : a == "right" ? text.align_right : text.align_center
+
+string ag_symInfo = syminfo.ticker + " | " + timeframe.period + (timeframe.isminutes ? "M" : "")
+string ag_date = str.tostring(dayofmonth(time_close)) + "/" + str.tostring(month(time_close)) + "/" + str.tostring(year(time_close))
+
+var table ag_textWatermark = table.new(agPos(ag_textVPosition, ag_textHPosition), 1, 3)
+var table ag_symWatermark = table.new(agPos(ag_symVPosition, ag_symHPosition), 5, 5)
+if barstate.islast
+    table.cell(ag_textWatermark, 0, 0, ag_title, width = ag_width, height = ag_height, text_color = ag_c_title, text_halign = agAlign(ag_a_title), text_size = agSize(ag_s_title), bgcolor = ag_c_bg)
+    table.cell(ag_textWatermark, 0, 1, ag_subtitle, width = ag_width, height = ag_height, text_color = ag_c_subtitle, text_halign = agAlign(ag_a_subtitle), text_size = agSize(ag_s_subtitle), bgcolor = ag_c_bg)
+    if ag_symInfoCheck
+        table.cell(ag_symWatermark, 0, 1, ag_symInfo, width = ag_width, height = ag_height, text_color = ag_c_symInfo, text_halign = agAlign(ag_a_symInfo), text_size = agSize(ag_s_symInfo), bgcolor = ag_c_bg)
+        table.cell(ag_symWatermark, 0, 0, ag_date, width = ag_width, height = ag_height, text_color = ag_c_symInfo, text_halign = agAlign(ag_a_symInfo), text_size = agSize(ag_s_symInfo), bgcolor = ag_c_bg)
