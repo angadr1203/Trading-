@@ -56,7 +56,8 @@ async function fromRss(src) {
     let title = tag(it, "title"), publisher = src.name;
     if (src.google) { const s = tag(it, "source"); const m = title.match(/^(.*) - ([^-]+)$/); if (m) { title = m[1]; publisher = s || m[2]; } else if (s) publisher = s; }
     const date = tag(it, "pubDate") || tag(it, "dc:date") || tag(it, "updated");
-    return { title, link: tag(it, "link") || (it.match(/<link[^>]*href="([^"]+)"/) || [])[1] || "", publisher, time: Date.parse(date) || 0, tickers: [], thumb: "", source: src.name, fed: !!src.fed, filter: !!src.filter };
+    const desc = src.google ? "" : tag(it, "description").slice(0, 400);
+    return { title, desc, link: tag(it, "link") || (it.match(/<link[^>]*href="([^"]+)"/) || [])[1] || "", publisher, time: Date.parse(date) || 0, tickers: [], thumb: "", source: src.name, fed: !!src.fed, filter: !!src.filter };
   });
 }
 
@@ -85,7 +86,7 @@ export async function fetchNews({ log = () => {} } = {}) {
     if (seen.has(key)) continue;
     seen.add(key);
     const cat = cat0;
-    items.push({ title: n.title, link: n.link, publisher: n.publisher, time: n.time, tickers: n.tickers, thumb: n.thumb, cat, heads: n.fed || ["fed", "data", "policy"].includes(cat) || HEADS.test(n.title) });
+    items.push({ title: n.title, desc: n.desc || "", trusted: TRUSTED.test(n.publisher || ""), link: n.link, publisher: n.publisher, time: n.time, tickers: n.tickers, thumb: n.thumb, cat, heads: n.fed || ["fed", "data", "policy"].includes(cat) || HEADS.test(n.title) });
     if (items.length >= 200) break;
   }
   return { syncedAt: new Date().toISOString(), sources: jobs.length - failed.length, failed: failed.length, items, cats: Object.fromEntries(Object.entries(CATS).map(([k, c]) => [k, c.label])) };

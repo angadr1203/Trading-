@@ -115,6 +115,7 @@
   const CAL = window.TJ_CALENDAR || { events: [] };
   const REV = window.TJ_REVIEWS || { reviews: {}, briefs: {} };
   const NEWS = window.TJ_NEWS || { items: [] };
+  const BRIEF = window.TJ_BRIEFING || null;
 
   function parsePnl(title) {
     const s = String(title || "").replace(/_/g, "-");
@@ -443,7 +444,7 @@
   window.App = {
     $, $$, esc, pad, iso, parseISO, addDays, MONTHS, DOW, ICONS, THEMES, FONTS, DEFAULTS,
     get S() { return S; }, set S(v) { S = v; }, save, store, applyTheme,
-    RAW, CAL, REV, NEWS, themeKey, get J() { return J; }, buildJournal, byDate, stats, classify, RES_LABEL, RES_CHIP, parsePnl, textOf, imagesOf,
+    RAW, CAL, REV, NEWS, BRIEF, themeKey, get J() { return J; }, buildJournal, byDate, stats, classify, RES_LABEL, RES_CHIP, parsePnl, textOf, imagesOf,
     money, moneyTxt, cls, pct, fmtDate, tzParts, etNow, fmtTime,
     areaChart, sparkline, barChart, donut, ring, bindTips,
     renderBlocks, wireContent, openLightbox, openDrawer, closeDrawer, toast,
