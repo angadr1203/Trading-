@@ -2,3 +2,5 @@ sync/.env
 sync/node_modules/
 sync/cache/
 .DS_Store
+dashboard/data/news-data.js
+dashboard/data/content.js

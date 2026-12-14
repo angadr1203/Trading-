@@ -16,16 +16,15 @@ lit-amd-90-day-protocol/   previous 90-day protocol tracker
 | Today | Greeting, quote of the day, countdown to the next session event (ET + local), session map 6pm→5pm ET with news markers, today's red/orange news, KPIs, equity curve, this week, checklist progress, morning brief, last journal entry, LIT practice streak |
 | Calendar | Month grid with P&L, model, chart thumbnail per day and weekly totals; year heatmap. Click a day → full Notion page (charts, thoughts, properties, review) + "Open in Notion" |
 | Daily Review | Each journal day graded against your rules. Claude coach review when a key is set; otherwise a keyword rule-check (FOMO, revenge/tilt, full port, impatience, removed limit, moved stop, against bias, overtrading) |
-| Journal | Searchable, sortable table of every Notion entry |
 | Analytics | Equity, drawdown, P&L by weekday / month / model / 9:30 behaviour, outcome mix, daily distribution, what mistakes cost, edge report |
-| Playbook | Interactive pre-trade checklist (per day), 10am 4H PO3, time map ET→local, models, entries (OB / RB / chains), key-level confluences, model scoreboard |
+| Playbook | Interactive pre-trade checklist (per day), 10am 4H PO3, time map ET→local, models, entries, key-level confluences, model scoreboard. Everything editable with ✎ Edit |
 | LIT Lab | All Trading Notes (LIT / Ursus, LIT Practice, PO3 / QT / MMXM) in a reader; practice pages reviewed against your LIT notes |
-| Mindset | Quotes, hard rules with a daily pledge, days since last blown account / red-flag session, 15-minute post-loss reset |
-| Economic Calendar | ForexFactory red + orange folder events for this and next week (ET + local, actual / forecast / previous), next red-folder countdown; live TradingView calendar and headlines |
+| Mindset | Quotes, hard rules with a daily pledge, psychology sections, days since last blown account / red-flag session, post-loss reset timer. Everything editable with ✎ Edit |
+| Economics | **Economic calendar**: ForexFactory red + orange folder events for this and next week (ET + local), next red-folder countdown. **Headlines**: NQ / ES news from Yahoo Finance, CNBC, MarketWatch, Federal Reserve and Google News, filtered to market-moving stories and tagged (Fed & rates, economic data, policy & world, earnings, big tech & AI) with a heads-up list |
 | P&L Card | Shareable card: day / week / month / year / all / custom, $ / R / %, classic / minimal / calendar layouts, 1:1 · 4:5 · 16:9 · 9:16, backgrounds incl. your own image, accent, fields; PNG download or copy |
-| Themes & Settings | 12 themes, accents, fonts, radius, glass blur, animated / still / solid / image background, privacy blur, BE threshold, account size, time zone, backup |
+| Themes & Settings | 53 themes in 6 groups, favourites, shuffle, new theme every morning, accents, fonts, radius, glass blur, animated / still / solid / image background, privacy blur, BE threshold, account size, time zone, backup |
 
-Rules, checklist and models are edited in Notion (Trading Dashboard HQ → Rules & Psychology / Checklist & Models) and flow into the dashboard on sync.
+Playbook and Mindset start from the Notion pages (Trading Dashboard HQ → Rules & Psychology / Checklist & Models). Edits made in the dashboard are saved to `dashboard/data/content.js` and used by the daily review; "Reset to Notion" reloads the Notion version.
 
 ## Setup (once, ~5 minutes)
 

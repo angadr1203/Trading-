@@ -14,16 +14,11 @@
     { q: "An edge is nothing more than an indication of a higher probability of one thing happening over another.", a: "Mark Douglas, Trading in the Zone" },
     { q: "It never was my thinking that made the big money for me. It always was my sitting.", a: "Reminiscences of a Stock Operator" },
   ];
-  function quotes() {
-    const out = [];
-    const walk = (bs) => bs.forEach((b) => { if (b.t === "quote") { const raw = A.textOf([b]).join(" ").trim(); const m = raw.match(/^["“](.+?)["”]\s*(?:[—-]\s*(.+))?$/); out.push(m ? { q: m[1], a: m[2] || "You" } : { q: raw.replace(/^["“]|["”]$/g, ""), a: "You" }); } if (b.children) walk(b.children); });
-    (A.RAW.rules || []).forEach((p) => walk(p.blocks || []));
-    (S().extraQuotes || []).forEach((q) => out.push({ q, a: "You" }));
-    return out.concat(BOOK_QUOTES);
-  }
+  const QT_RE = /\bQT\b|quarterly theory/i;
+  const noQT = (t) => String(t || "").replace(/,\s*[^,().]*(?:\bQT\b|quarterly theory)[^,().]*/gi, "").split(/(?<=[.!?])\s+/).filter((x) => !QT_RE.test(x)).join(" ").trim();
+  const strip = (h) => String(h || "").replace(/<br>/g, " ").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
   const practicePages = () => (A.RAW.notes || []).filter((n) => n.section === "practice" && !/^LIT Practice$/i.test(n.title));
   const dayIndex = () => Math.floor(Date.now() / 864e5);
-  function quoteOfDay() { const q = quotes(); return q[dayIndex() % q.length]; }
 
   function sections(page) { // split a Notion page into {heading: blocks[]}
     const out = []; let cur = { title: "", blocks: [] };
@@ -37,15 +32,94 @@
   const findSection = (page, re) => sections(page).find((s) => re.test(s.title));
   const rulesPage = () => (A.RAW.rules || [])[0];
   const checklistPage = () => (A.RAW.checklist || [])[0];
-  function checklistItems() {
-    const items = [];
-    const walk = (bs) => bs.forEach((b) => { if (b.t === "todo") items.push(A.textOf([b]).join("")); if (b.children) walk(b.children); });
-    walk(checklistPage()?.blocks || []);
-    return items;
+  function listItems(blocks) {
+    const out = [];
+    const walk = (bs) => bs.forEach((b) => { if (["bul", "num", "todo", "p", "callout"].includes(b.t) && b.html) { const t = noQT(strip(b.html)); if (t) out.push(t); } if (b.children) walk(b.children); });
+    walk(blocks || []);
+    return out;
   }
-  function hardRules() {
-    const s = findSection(rulesPage(), /hard rules|rules/i);
-    return s ? s.blocks.filter((b) => b.t === "bul" || b.t === "num" || b.t === "p").map((b) => b.html).filter(Boolean) : [];
+  function notionQuotes() {
+    const out = [];
+    const walk = (bs) => bs.forEach((b) => { if (b.t === "quote") { const raw = A.textOf([b]).join(" ").trim(); const m = raw.match(/^["“](.+?)["”]\s*(?:[—-]\s*(.+))?$/); out.push(m ? { q: m[1], a: m[2] || "You" } : { q: raw.replace(/^["“]|["”]$/g, ""), a: "You" }); } if (b.children) walk(b.children); });
+    (A.RAW.rules || []).forEach((p) => walk(p.blocks || []));
+    return out;
+  }
+  const DEFAULT_TIMES = [["Asia 6pm 4H candle", "18:00"], ["Asia true open", "20:00"], ["London / 2am 4H", "02:00"], ["8:30 news", "08:30"], ["NY open", "09:30"], ["Macro", "09:50"], ["10am 4H PO3 candle", "10:00"], ["Macro", "10:50"], ["2pm 4H PO3 candle", "14:00"], ["3:55 5m candle", "15:55"]].map(([l, t]) => `${l} @ ${t}`);
+  function seedContent() {
+    const cp = checklistPage(), rp = rulesPage();
+    const checklist = [];
+    const walk = (bs) => bs.forEach((b) => { if (b.t === "todo") { const t = noQT(strip(b.html)); if (t) checklist.push(t); } if (b.children) walk(b.children); });
+    walk(cp?.blocks || []);
+    const playbook = sections(cp).filter((x) => x.title && !/checklist/i.test(x.title) && !QT_RE.test(x.title)).map((x) => ({ title: x.title, items: listItems(x.blocks) })).filter((x) => x.items.length);
+    const rs = findSection(rp, /hard rules|rules/i);
+    const mindset = sections(rp).filter((x) => x.title && x !== rs && !/quotes/i.test(x.title)).map((x) => ({ title: x.title, items: listItems(x.blocks.filter((b) => b.t !== "quote")) })).filter((x) => x.items.length);
+    const quotes = notionQuotes().concat((S().extraQuotes || []).map((q) => ({ q, a: "You" }))).concat(BOOK_QUOTES).filter((q) => !QT_RE.test(q.q)).map((q) => (q.a ? `${q.q} — ${q.a}` : q.q));
+    return {
+      v: 1, updated: 0, checklist, rules: rs ? listItems(rs.blocks) : [], playbook, mindset, quotes, times: DEFAULT_TIMES, resetMinutes: 15,
+      po3: ["9:30 manipulates; 10am delivers.", "Closure above / below the 10am open sets direction.", "Wait for the manipulation leg to finish, then enter from the OB / RB / chain that induced liquidity."],
+    };
+  }
+  let CONTENT = null;
+  function content() {
+    if (CONTENT) return CONTENT;
+    const best = [window.TJ_CONTENT, A.store.get("content", null)].filter((x) => x && x.v).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
+    return (CONTENT = Object.assign(seedContent(), best || {}));
+  }
+  async function saveContent(c) {
+    c.updated = Date.now(); CONTENT = c; A.store.set("content", c);
+    if (!A.SERVER) return A.toast("Saved in this browser");
+    try { const r = await fetch("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) }); if (!r.ok) throw new Error(); A.toast("Saved"); }
+    catch { A.toast("Saved in this browser (restart the dashboard server to save to disk)"); }
+  }
+  const parseQ = (x) => { const i = x.lastIndexOf(" — "); return i > 0 ? { q: x.slice(0, i).trim(), a: x.slice(i + 3).trim() } : { q: x.trim(), a: "" }; };
+  const quotes = () => { const q = content().quotes.map(parseQ).filter((x) => x.q); return q.length ? q : BOOK_QUOTES; };
+  function quoteOfDay() { const q = quotes(); return q[dayIndex() % q.length]; }
+  const checklistItems = () => content().checklist;
+  const hardRules = () => content().rules;
+  const parseTime = (x) => { const m = String(x).match(/^(.*?)\s*@\s*(\d{1,2}):(\d{2})\s*$/); return m ? { k: m[1], h: +m[2], m: +m[3] } : null; };
+
+  // ---------------------------------------------------------------- inline editor
+  const EDIT = { playbook: false, mindset: false };
+  const edItem = (t) => `<div class="ed-item"><div class="ed-t" contenteditable="plaintext-only" spellcheck="true">${esc(t)}</div><button class="ed-b" data-up title="Move up">↑</button><button class="ed-b" data-down title="Move down">↓</button><button class="ed-b del" data-del title="Delete">✕</button></div>`;
+  const edList = (key, items, hint = "") => `<div class="ed-list" data-list="${key}">${(items.length ? items : [""]).map(edItem).join("")}</div><button class="btn sm ghost ed-add" data-add="${key}">${ICONS.plus}Add line</button>${hint ? `<div class="mut" style="font-size:12px;margin-top:6px">${esc(hint)}</div>` : ""}`;
+  const edSec = (x) => `<div class="card ed-sec"><div class="between" style="margin-bottom:10px"><h3 class="ed-st" contenteditable="plaintext-only" style="margin:0;flex:1">${esc(x.title)}</h3><span class="row" style="gap:2px"><button class="ed-b" data-sup title="Move up">↑</button><button class="ed-b" data-sdown title="Move down">↓</button><button class="ed-b del" data-sdel title="Delete section">✕</button></span></div>${edList("_", x.items)}</div>`;
+  const edSections = (key, secs) => `<div class="ed-secs" data-secs="${key}">${secs.map(edSec).join("")}</div><button class="btn sm" data-addsec="${key}">${ICONS.plus}Add section</button>`;
+  const readList = (el) => [...el.querySelectorAll(":scope > .ed-item > .ed-t")].map((t) => t.innerText.replace(/\s+/g, " ").trim()).filter(Boolean);
+  function collect(root, c) {
+    $$("[data-list]", root).forEach((el) => { if (el.dataset.list !== "_") c[el.dataset.list] = readList(el); });
+    $$("[data-secs]", root).forEach((el) => { c[el.dataset.secs] = $$(":scope > .ed-sec", el).map((x) => ({ title: $(".ed-st", x).innerText.trim() || "Untitled", items: readList($("[data-list]", x)) })); });
+    return c;
+  }
+  function wireEditor(root) {
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      const item = b.closest(".ed-item"), sec = b.closest(".ed-sec");
+      if (b.hasAttribute("data-del")) item.remove();
+      else if (b.hasAttribute("data-up") && item.previousElementSibling) item.parentNode.insertBefore(item, item.previousElementSibling);
+      else if (b.hasAttribute("data-down") && item.nextElementSibling) item.parentNode.insertBefore(item.nextElementSibling, item);
+      else if (b.dataset.add) { const list = b.previousElementSibling; list.insertAdjacentHTML("beforeend", edItem("")); list.lastElementChild.querySelector(".ed-t").focus(); }
+      else if (b.hasAttribute("data-sdel")) { if (confirm("Delete this whole section?")) sec.remove(); }
+      else if (b.hasAttribute("data-sup") && sec.previousElementSibling) sec.parentNode.insertBefore(sec, sec.previousElementSibling);
+      else if (b.hasAttribute("data-sdown") && sec.nextElementSibling) sec.parentNode.insertBefore(sec.nextElementSibling, sec);
+      else if (b.dataset.addsec) { const w = $(`[data-secs="${b.dataset.addsec}"]`, root); w.insertAdjacentHTML("beforeend", edSec({ title: "New section", items: [""] })); const h = w.lastElementChild.querySelector(".ed-st"); h.focus(); document.getSelection().selectAllChildren(h); }
+    });
+    root.addEventListener("keydown", (e) => {
+      const t = e.target;
+      if (e.key === "Enter" && t.classList?.contains("ed-t")) { e.preventDefault(); const it = t.closest(".ed-item"); it.insertAdjacentHTML("afterend", edItem("")); it.nextElementSibling.querySelector(".ed-t").focus(); }
+      if (e.key === "Enter" && t.classList?.contains("ed-st")) e.preventDefault();
+      if (e.key === "Backspace" && t.classList?.contains("ed-t") && !t.innerText.trim()) { const it = t.closest(".ed-item"), prev = it.previousElementSibling; if (prev) { e.preventDefault(); it.remove(); const pt = prev.querySelector(".ed-t"); pt.focus(); document.getSelection().selectAllChildren(pt); document.getSelection().collapseToEnd(); } }
+    });
+  }
+  const editBar = (key) => (EDIT[key]
+    ? `<button class="btn sm ghost" id="edReset">Reset to Notion</button><button class="btn sm ghost" id="edCancel">Cancel</button><button class="btn sm primary" id="edSave">Save</button>`
+    : `<button class="btn sm" id="edOn">✎ Edit</button>`);
+  function wireEditBar(main, key, keys, before) {
+    const on = $("#edOn", main); if (on) on.onclick = () => { EDIT[key] = true; A.route(); };
+    if (!EDIT[key]) return;
+    wireEditor(main);
+    $("#edCancel", main).onclick = () => { EDIT[key] = false; A.route(); };
+    $("#edReset", main).onclick = async () => { if (!confirm("Replace this page with the version from Notion? Your edits here will be lost.")) return; const seed = seedContent(), c = { ...content() }; keys.forEach((k) => (c[k] = seed[k])); EDIT[key] = false; await saveContent(c); A.route(); };
+    $("#edSave", main).onclick = async () => { const c = collect(main, { ...content() }); if (before) before(c); EDIT[key] = false; await saveContent(c); A.route(); };
   }
 
   // ---------------------------------------------------------------- automatic rule check (no API key needed)
@@ -63,7 +137,7 @@
   const GOOD = [
     { k: "Patience", re: /patien(?:t|ce)|waited|stay(?:ed)? patient/i },
     { k: "Followed plan / rules", re: /followed (?:my )?(?:rules|plan|system)|according to (?:my )?plan|by the rules/i },
-    { k: "Time aligned", re: /time align|macro|quarterly theory|\bQT\b/i },
+    { k: "Time aligned", re: /time align|macro/i },
     { k: "A+ setup", re: /\bA\+|perfect setup|every confirmation/i },
     { k: "Risk controlled", re: /low risk|small risk|risking \$?\d{2,3}\b|1 micro|sized? down/i },
     { k: "No trade discipline", re: /no trade|not (?:going to )?force/i },
@@ -230,7 +304,7 @@
           <div><div class="kicker">Discipline</div><div style="margin-top:4px">${daysSinceBlown != null ? `<b class="num">${daysSinceBlown}</b> days since last blown account` : "No blown accounts logged"}</div><div class="mut" style="font-size:13px">${streak ? `${streak} green days in a row` : "Next green day starts the streak"}</div></div></div></div>
       </div>
       <div class="grid g3 mt">
-        <div class="card"><h3>Coming into the market</h3>${brief ? `<p style="white-space:pre-wrap;margin:0">${esc(brief)}</p>` : autoBrief(news)}</div>
+        <div class="card"><h3>Coming into the market <span class="r"><a href="#news/headlines">Headlines →</a></span></h3>${brief ? `<p style="white-space:pre-wrap;margin:0">${esc(brief)}</p>` : autoBrief(news)}<div class="kicker" style="margin-top:16px">Heads up</div><div id="homeHl" style="margin-top:6px">${homeHeadlines(A.NEWS)}</div></div>
         <div class="card">${last ? `<h3>Last journal entry <span class="r">${esc(fmtDate(last.date))}</span></h3>
           ${last.images[0] ? `<img src="${esc(last.images[0])}" style="width:100%;height:150px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:pointer" data-day="${last.date}">` : ""}
           <div class="between" style="margin-top:10px"><b class="num ${last.pnl != null ? cls(last.pnl) : ""}">${last.pnl != null ? money(last.pnl) : esc(last.title)}</b><span class="chip ${RES_CHIP[last.res]}">${esc(RES_LABEL[last.res])}</span></div>
@@ -244,10 +318,16 @@
       </div>`;
     A.wireTopbar(main);
     $$("[data-day]", main).forEach((el) => el.addEventListener("click", () => openDay(el.dataset.day)));
+    loadNews(false).then((d) => { const el = $("#homeHl", main); if (el && d && d !== A.NEWS) el.innerHTML = homeHeadlines(d); });
     const nu = $("#nextUp", main);
     const tick = () => { if (!document.body.contains(nu)) return clearInterval(iv); const n = nextEvent(); nu.innerHTML = n ? `<div class="next"><span class="cd num">${cd(n.mins)}</span><span class="mut">until</span></div><div style="font:600 18px var(--font-display);margin-top:4px">${esc(n.k)}</div><div class="mut" style="font-size:13px">${esc(A.fmtTime(n.at, "America/New_York"))} ET · ${esc(A.fmtTime(n.at, S().localTz))} local</div>` : ""; };
     const iv = setInterval(tick, 1000); tick();
   };
+  function homeHeadlines(d) {
+    const items = (d?.items || []).filter((n) => n.heads && Date.now() - n.time < 18 * 36e5).slice(0, 4);
+    if (!items.length) return `<div class="mut" style="font-size:13px">${d?.items?.length ? "Nothing market-moving flagged overnight." : "Headlines appear once the dashboard runs through the launcher."}</div>`;
+    return items.map((n) => `<a href="${esc(n.link)}" target="_blank" rel="noopener" style="display:block;color:inherit;text-decoration:none;padding:7px 0;border-bottom:1px solid var(--line)"><div style="font-weight:600;font-size:14px;line-height:1.35">${esc(n.title)}</div><div class="mut" style="font-size:12px;margin-top:2px">${ago(n.time)} · ${esc(n.publisher || "")}</div></a>`).join("");
+  }
   function tile(l, v, s, extra = "", c = "") { return `<div class="card stat"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div>${extra}</div>`; }
   function autoBrief(news) {
     const items = [];
@@ -349,35 +429,6 @@
     $$("[data-day]", main).forEach((el) => el.addEventListener("click", () => openDay(el.dataset.day)));
   };
 
-  // ================================================================ JOURNAL TABLE
-  A.VIEWS.journal = (main) => {
-    const st = A.store.get("jfilter", { q: "", res: "all", model: "all", sort: "date", dir: -1 });
-    const models = [...new Set(A.J.map((e) => e.m).filter(Boolean))];
-    const render = () => {
-      let list = A.J.filter((e) => (st.res === "all" || e.res === st.res) && (st.model === "all" || e.m === st.model) && (!st.q || (e.title + " " + e.text + " " + (e.model || "")).toLowerCase().includes(st.q.toLowerCase())));
-      const key = { date: (e) => e.date, pnl: (e) => e.pnl ?? -1e9, r: (e) => e.r ?? -1e9, model: (e) => e.m || "", res: (e) => e.res }[st.sort];
-      list.sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * st.dir);
-      const s = A.stats(list);
-      $("#jt", main).innerHTML = `<div class="between" style="margin-bottom:10px"><span class="mut">${list.length} entries · net <b class="num ${cls(s.net)}">${money(s.net)}</b> · win rate ${pct(s.winRate)}</span></div>
-        <div class="scroll"><table class="tbl"><thead><tr>${[["date", "Date"], ["pnl", "P&L"], ["res", "Result"], ["model", "Model"], ["r", "R"]].map(([k, l]) => `<th data-s="${k}">${l}${st.sort === k ? (st.dir > 0 ? " ↑" : " ↓") : ""}</th>`).join("")}<th>Flags</th><th class="r">Charts</th></tr></thead><tbody>
-        ${list.map((e) => { const r = autoReview(e); return `<tr class="row" data-day="${e.date}"><td class="num" style="white-space:nowrap">${esc(fmtDate(e.date, { month: "short", day: "numeric", year: "2-digit", weekday: "short" }))}</td>
-          <td class="num ${e.pnl != null ? cls(e.pnl) : "mut"}" style="white-space:nowrap">${e.pnl != null ? money(e.pnl) : esc(e.title)}</td><td><span class="chip ${RES_CHIP[e.res]}">${esc(RES_LABEL[e.res])}</span></td>
-          <td style="max-width:340px">${esc(e.model || "")}</td><td class="num">${e.r != null ? e.r + "R" : ""}</td>
-          <td><div class="chips">${r.flags.slice(0, 3).map((f) => `<span class="chip loss">${esc(f.k)}</span>`).join("")}</div></td><td class="r num mut">${e.images.length || ""}</td></tr>`; }).join("")}</tbody></table></div>`;
-      $$("th[data-s]", main).forEach((th) => (th.onclick = () => { st.dir = st.sort === th.dataset.s ? -st.dir : -1; st.sort = th.dataset.s; A.store.set("jfilter", st); render(); }));
-      $$("tr[data-day]", main).forEach((tr) => (tr.onclick = () => openDay(tr.dataset.day)));
-    };
-    main.innerHTML = A.topbar("Journal", "Every entry from your Notion Trading Journal.", `<a class="btn sm primary" href="${esc(NOTION_DB())}" target="_blank" rel="noopener">${ICONS.plus}New entry in Notion</a>`) +
-      `<div class="card"><div class="row" style="margin-bottom:14px"><input type="search" id="jq" placeholder="Search your thoughts, models, lessons…" value="${esc(st.q)}" style="max-width:360px">
-        <select id="jres" style="width:auto"><option value="all">All results</option>${Object.entries(RES_LABEL).map(([k, v]) => `<option value="${k}" ${st.res === k ? "selected" : ""}>${v}</option>`).join("")}</select>
-        <select id="jmod" style="width:auto"><option value="all">All models</option>${models.map((mm) => `<option ${st.model === mm ? "selected" : ""}>${esc(mm)}</option>`).join("")}</select></div><div id="jt"></div></div>`;
-    A.wireTopbar(main);
-    $("#jq", main).oninput = (e) => { st.q = e.target.value; A.store.set("jfilter", st); render(); };
-    $("#jres", main).onchange = (e) => { st.res = e.target.value; A.store.set("jfilter", st); render(); };
-    $("#jmod", main).onchange = (e) => { st.model = e.target.value; A.store.set("jfilter", st); render(); };
-    render();
-  };
-
   // ================================================================ ANALYTICS
   A.VIEWS.analytics = (main, rest) => {
     const range = rest[0] || "all";
@@ -433,30 +484,29 @@
 
   // ================================================================ PLAYBOOK
   A.VIEWS.playbook = (main) => {
-    const today = iso(new Date());
-    const items = checklistItems();
-    const ck = A.store.get("check." + today, {});
-    const page = checklistPage();
-    const t = A.J.filter((e) => e.traded && e.m);
-    const md = {}; t.forEach((e) => (md[e.m] ||= []).push(e));
+    const c = content(), ed = EDIT.playbook, today = iso(new Date());
+    const items = c.checklist, ck = A.store.get("check." + today, {});
+    const md = {}; A.J.filter((e) => e.traded && e.m).forEach((e) => (md[e.m] ||= []).push(e));
     const tz = S().localTz;
     const etToLocal = (h, m) => { const now = new Date(); const et = A.tzParts(now, "America/New_York"); const diff = (et.h * 60 + et.mi) - (now.getHours() * 60 + now.getMinutes()); let lm = h * 60 + m - diff; lm = ((lm % 1440) + 1440) % 1440; return `${(Math.floor(lm / 60) % 12) || 12}:${String(lm % 60).padStart(2, "0")} ${lm >= 720 ? "pm" : "am"}`; };
-    const times = [["Asia 6pm 4H candle", 18, 0], ["Asia true open", 20, 0], ["London / 2am 4H", 2, 0], ["8:30 news", 8, 30], ["NY open", 9, 30], ["Macro", 9, 50], ["10am 4H PO3 candle", 10, 0], ["Macro", 10, 50], ["2pm 4H PO3 candle", 14, 0], ["3:55 5m candle", 15, 55]];
-    const other = sections(page).filter((s) => !/checklist/i.test(s.title));
-    main.innerHTML = A.topbar("Playbook", "Checklist and models. Edit them in Notion → Dashboard HQ.", page ? `<a class="btn sm" href="${esc(page.url)}" target="_blank" rel="noopener">${ICONS.ext}Edit in Notion</a>` : "") +
+    const times = c.times.map(parseTime).filter(Boolean);
+    const ul = (arr) => `<ul class="rv-list">${arr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+    main.innerHTML = A.topbar("Playbook", ed ? "Editing — click any text to change it. Enter adds a line, ✕ deletes. Save when done." : "Your checklist and models. Click ✎ Edit to change anything.", editBar("playbook")) +
       `<div class="grid g3">
-        <div class="card span2 glow"><div class="between"><h3 style="margin:0">Pre-trade checklist · ${esc(fmtDate(today))}</h3><button class="btn sm ghost" id="ckReset">Reset</button></div>
-          <div class="meter" style="margin:14px 0 18px"><i id="ckBar"></i></div>
-          <div id="ckList">${items.map((it, i) => `<div class="check ${ck[i] ? "on" : ""}" data-i="${i}"><span class="box"></span><span>${esc(it)}</span></div>`).join("") || `<p class="mut">Add to-do items to the Checklist & Models page in Notion.</p>`}</div>
-          <div id="ckVerdict" style="margin-top:14px;font:700 20px var(--font-display)"></div></div>
+        <div class="card span2 glow"><div class="between"><h3 style="margin:0">Pre-trade checklist${ed ? "" : " · " + esc(fmtDate(today))}</h3>${ed ? "" : `<button class="btn sm ghost" id="ckReset">Reset</button>`}</div>
+          ${ed ? `<div style="margin-top:14px">${edList("checklist", items)}</div>` : `<div class="meter" style="margin:14px 0 18px"><i id="ckBar"></i></div>
+          <div id="ckList">${items.map((it, i) => `<div class="check ${ck[i] ? "on" : ""}" data-i="${i}"><span class="box"></span><span>${esc(it)}</span></div>`).join("") || `<p class="mut">Click ✎ Edit to add your checklist.</p>`}</div>
+          <div id="ckVerdict" style="margin-top:14px;font:700 20px var(--font-display)"></div>`}</div>
         <div class="card"><h3>The 10am 4H PO3</h3>${po3Svg()}
-          <div class="kicker" style="margin-top:16px">Time map</div>
-          <table class="tbl" style="margin-top:6px"><thead><tr><th>Event</th><th class="r">ET</th><th class="r">Local</th></tr></thead><tbody>${times.map(([k, h, m]) => `<tr><td>${esc(k)}</td><td class="r num">${(h % 12) || 12}:${String(m).padStart(2, "0")}${h >= 12 ? "pm" : "am"}</td><td class="r num">${esc(etToLocal(h, m))}</td></tr>`).join("")}</tbody></table>
-          <div class="mut" style="font-size:12px;margin-top:6px">Local = ${esc(tz)}</div></div>
+          ${ed ? `<div class="kicker" style="margin:12px 0 8px">Notes</div>${edList("po3", c.po3)}` : c.po3.length ? `<div style="font-size:14px;margin-top:8px">${ul(c.po3)}</div>` : ""}
+          <div class="kicker" style="margin:16px 0 8px">Time map</div>
+          ${ed ? edList("times", c.times, "One per line: Name @ HH:MM (ET, 24-hour), e.g. NY open @ 09:30") : `<table class="tbl"><thead><tr><th>Event</th><th class="r">ET</th><th class="r">Local</th></tr></thead><tbody>${times.map((t) => `<tr><td>${esc(t.k)}</td><td class="r num">${(t.h % 12) || 12}:${String(t.m).padStart(2, "0")}${t.h >= 12 ? "pm" : "am"}</td><td class="r num">${esc(etToLocal(t.h, t.m))}</td></tr>`).join("")}</tbody></table><div class="mut" style="font-size:12px;margin-top:6px">Local = ${esc(tz)}</div>`}</div>
       </div>
-      <div class="grid g2 mt">${other.map((s) => `<div class="card"><h3>${esc(s.title)}</h3><div class="nc">${A.renderBlocks(s.blocks, { open: true })}</div></div>`).join("")}</div>
-      <div class="card mt"><h3>Model scoreboard <span class="r">from your journal</span></h3><div class="grid g4">${Object.entries(md).map(([k, a]) => { const ss = A.stats(a); return `<div class="card" style="padding:16px"><div class="kicker">${esc(k)}</div><div class="num ${cls(ss.net)}" style="font:700 24px var(--font-num);margin:6px 0">${money(ss.net, { dec: 0 })}</div><div class="mut" style="font-size:13px">${a.length} days · ${pct(ss.winRate)} WR · PF ${isFinite(ss.pf) ? ss.pf.toFixed(2) : "∞"}</div></div>`; }).join("") || `<p class="mut">Fill the Model property in Notion.</p>`}</div></div>`;
+      <div class="mt">${ed ? edSections("playbook", c.playbook) : `<div class="grid g2">${c.playbook.map((x) => `<div class="card"><h3>${esc(x.title)}</h3>${ul(x.items)}</div>`).join("")}</div>`}</div>
+      ${ed ? "" : `<div class="card mt"><h3>Model scoreboard <span class="r">from your journal</span></h3><div class="grid g4">${Object.entries(md).map(([k, a]) => { const ss = A.stats(a); return `<div class="card" style="padding:16px"><div class="kicker">${esc(k)}</div><div class="num ${cls(ss.net)}" style="font:700 24px var(--font-num);margin:6px 0">${money(ss.net, { dec: 0 })}</div><div class="mut" style="font-size:13px">${a.length} days · ${pct(ss.winRate)} WR · PF ${isFinite(ss.pf) ? ss.pf.toFixed(2) : "∞"}</div></div>`; }).join("") || `<p class="mut">Fill the Model property in Notion.</p>`}</div></div>`}`;
     A.wireTopbar(main);
+    wireEditBar(main, "playbook", ["checklist", "playbook", "times", "po3"]);
+    if (ed) return;
     const upd = () => { const n = items.filter((_, i) => ck[i]).length; $("#ckBar", main).style.width = (items.length ? (n / items.length) * 100 : 0) + "%"; $("#ckVerdict", main).innerHTML = !items.length ? "" : n === items.length ? `<span class="win">A+ — every line is a yes. Execute the plan.</span>` : `<span class="mut">${items.length - n} line${items.length - n === 1 ? "" : "s"} still a no. "Almost" is a no.</span>`; };
     $$(".check", main).forEach((el) => (el.onclick = () => { const i = el.dataset.i; ck[i] = !ck[i]; el.classList.toggle("on", !!ck[i]); A.store.set("check." + today, ck); upd(); }));
     $("#ckReset", main).onclick = () => { A.store.set("check." + today, {}); A.route(); };
@@ -476,8 +526,8 @@
 
   // ================================================================ LIT LAB
   A.VIEWS.lit = (main, rest) => {
-    const notes = A.RAW.notes || [];
-    const groups = [["lit", "LIT x AMD"], ["practice", "LIT Practice"], ["study", "PO3 · QT · MMXM"]];
+    const notes = (A.RAW.notes || []).filter((n) => !QT_RE.test(n.title));
+    const groups = [["lit", "LIT x AMD"], ["practice", "LIT Practice"], ["study", "PO3 · MMXM"]];
     const sel = notes.find((n) => n.id === rest[0] || n.id.replace(/-/g, "") === (rest[0] || "").replace(/-/g, "")) || notes.find((n) => n.section === "lit" && (n.path?.length || 0) > 2) || notes[0];
     const icon = (n) => (n.icon?.emoji ? esc(n.icon.emoji) : n.icon?.url ? `<img src="${esc(n.icon.url)}" alt="">` : "📄");
     const practice = practicePages();
@@ -493,99 +543,137 @@
 
   // ================================================================ MINDSET
   A.VIEWS.mindset = (main) => {
+    const c = content(), ed = EDIT.mindset;
     const qs = quotes(); let qi = dayIndex() % qs.length;
-    const rules = hardRules();
+    const rules = c.rules;
     const today = iso(new Date());
     const pledge = A.store.get("pledge." + today, {});
-    const page = rulesPage();
-    const secs = sections(page).filter((s) => !/hard rules|quotes/i.test(s.title));
     const lastFlag = [...A.J].reverse().find((e) => e.traded && autoReview(e).flags.length);
     const lastBlown = [...A.J].reverse().find((e) => e.res === "blown");
     const since = (e) => (e ? Math.floor((Date.now() - e.d) / 864e5) : "—");
-    main.innerHTML = A.topbar("Mindset", "Rules, psychology and the words that keep you out of bad decisions.", page ? `<a class="btn sm" href="${esc(page.url)}" target="_blank" rel="noopener">${ICONS.ext}Edit in Notion</a>` : "") +
-      `<div class="card hero glow" style="min-height:230px;display:flex;flex-direction:column;justify-content:center"><div class="bigquote" id="bq"></div><div class="src" id="bqa" style="margin-top:12px"></div>
-        <div class="row" style="margin-top:20px"><button class="btn sm" id="bqn">Next quote</button><button class="btn sm primary" id="tiltBtn">${ICONS.flame}I just took a loss — reset</button></div></div>
-      <div class="grid g3 mt">
-        <div class="card span2"><h3>Hard rules · today's pledge <span class="r">${Object.values(pledge).filter(Boolean).length}/${rules.length}</span></h3>
-          ${rules.map((r, i) => `<div class="check ${pledge[i] ? "on" : ""}" data-i="${i}"><span class="box"></span><span>${r}</span></div>`).join("") || `<p class="mut">Add rules to the Rules & Psychology page in Notion.</p>`}
-          <div id="pl" style="margin-top:12px;font:700 18px var(--font-display)"></div></div>
+    const ul = (arr) => `<ul class="rv-list">${arr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+    main.innerHTML = A.topbar("Mindset", ed ? "Editing — click any text to change it. Enter adds a line, ✕ deletes. Save when done." : "Rules, psychology and the words that keep you out of bad decisions.", editBar("mindset")) +
+      (ed ? "" : `<div class="card hero glow" style="min-height:230px;display:flex;flex-direction:column;justify-content:center"><div class="bigquote" id="bq"></div><div class="src" id="bqa" style="margin-top:12px"></div>
+        <div class="row" style="margin-top:20px"><button class="btn sm" id="bqn">Next quote</button><button class="btn sm primary" id="tiltBtn">${ICONS.flame}I just took a loss — reset</button></div></div>`) +
+      `<div class="grid g3 ${ed ? "" : "mt"}">
+        <div class="card span2"><h3>Hard rules${ed ? "" : ` · today's pledge <span class="r">${Object.values(pledge).filter(Boolean).length}/${rules.length}</span>`}</h3>
+          ${ed ? edList("rules", rules) : (rules.map((r, i) => `<div class="check ${pledge[i] ? "on" : ""}" data-i="${i}"><span class="box"></span><span>${esc(r)}</span></div>`).join("") || `<p class="mut">Click ✎ Edit to add your rules.</p>`) + `<div id="pl" style="margin-top:12px;font:700 18px var(--font-display)"></div>`}</div>
         <div class="grid" style="align-content:start">
+          ${ed ? `<div class="card"><h3>Loss reset timer</h3><div class="field"><span>Minutes</span><input type="number" id="edMin" min="1" max="120" value="${esc(c.resetMinutes || 15)}"></div></div>` : `
           <div class="card stat"><div class="l">Days since last blown account</div><div class="v">${since(lastBlown)}</div><div class="s">${lastBlown ? esc(fmtDate(lastBlown.date)) : ""}</div></div>
           <div class="card stat"><div class="l">Days since a red-flag session</div><div class="v">${since(lastFlag)}</div><div class="s">${lastFlag ? esc(fmtDate(lastFlag.date)) + " · " + esc(autoReview(lastFlag).flags.map((f) => f.k).join(", ")) : ""}</div></div>
-          <div class="card"><h3>Add your own quote</h3><div class="row"><input type="text" id="qadd" placeholder="Something you need to hear…"><button class="btn sm" id="qaddB">Add</button></div></div>
+          <div class="card"><h3>Add a quote</h3><div class="row"><input type="text" id="qadd" placeholder="Something you need to hear…"><button class="btn sm" id="qaddB">Add</button></div></div>`}
         </div>
       </div>
-      <div class="grid g2 mt">${secs.map((s) => `<div class="card"><h3>${esc(s.title)}</h3><div class="nc">${A.renderBlocks(s.blocks, { open: true })}</div></div>`).join("")}
-        <div class="card"><h3>Your quotes</h3>${qs.map((q) => `<blockquote style="margin:10px 0;padding:8px 14px;border-left:3px solid var(--acc);background:var(--surface2);border-radius:0 10px 10px 0">${esc(q.q)}<div class="mut" style="font-size:12px">— ${esc(q.a)}</div></blockquote>`).join("")}</div></div>`;
+      <div class="mt">${ed ? edSections("mindset", c.mindset) : `<div class="grid g2">${c.mindset.map((x) => `<div class="card"><h3>${esc(x.title)}</h3>${ul(x.items)}</div>`).join("")}</div>`}</div>
+      <div class="card mt"><h3>Quotes</h3>${ed ? edList("quotes", c.quotes, "One per line. Add the author after a dash: Quote — Author") : `<div class="grid g2">${qs.map((q) => `<blockquote style="margin:0;padding:10px 14px;border-left:3px solid var(--acc);background:var(--surface2);border-radius:0 10px 10px 0">${esc(q.q)}${q.a ? `<div class="mut" style="font-size:12px;margin-top:4px">— ${esc(q.a)}</div>` : ""}</blockquote>`).join("")}</div>`}</div>`;
     A.wireTopbar(main);
-    const showQ = () => { $("#bq", main).innerHTML = `<span class="q">“</span>${esc(qs[qi].q)}<span class="q">”</span>`; $("#bqa", main).textContent = "— " + qs[qi].a; };
+    wireEditBar(main, "mindset", ["rules", "mindset", "quotes", "resetMinutes"], (cc) => { const m = +$("#edMin", main).value; if (m > 0) cc.resetMinutes = m; });
+    if (ed) return;
+    const showQ = () => { $("#bq", main).innerHTML = `<span class="q">“</span>${esc(qs[qi].q)}<span class="q">”</span>`; $("#bqa", main).textContent = qs[qi].a ? "— " + qs[qi].a : ""; };
     $("#bqn", main).onclick = () => { qi = (qi + 1) % qs.length; showQ(); }; showQ();
     const upd = () => { const n = Object.values(pledge).filter(Boolean).length; $("#pl", main).innerHTML = rules.length && n === rules.length ? `<span class="win">Pledged. Now go be boring and profitable.</span>` : ""; };
     $$(".check", main).forEach((el) => (el.onclick = () => { pledge[el.dataset.i] = !pledge[el.dataset.i]; el.classList.toggle("on"); A.store.set("pledge." + today, pledge); upd(); })); upd();
     $("#tiltBtn", main).onclick = tiltReset;
-    $("#qaddB", main).onclick = () => { const v = $("#qadd", main).value.trim(); if (!v) return; S().extraQuotes = [...(S().extraQuotes || []), v]; A.save(); A.route(); };
+    $("#qaddB", main).onclick = async () => { const v = $("#qadd", main).value.trim(); if (!v) return; const cc = { ...content() }; cc.quotes = [...cc.quotes, v.includes(" — ") ? v : `${v} — You`]; await saveContent(cc); A.route(); };
   };
   function tiltReset() {
-    const el = $("#tilt"); let left = 15 * 60;
-    const rules = hardRules().map((h) => h.replace(/<[^>]+>/g, ""));
+    const el = $("#tilt"), mins = content().resetMinutes || 15; let left = mins * 60;
+    const rules = hardRules();
     const q = quotes();
-    el.innerHTML = `<div class="breathe"></div><div class="kicker">Hands off the mouse. Breathe in 4 · hold 2 · out 4.</div><div class="t num" id="tt">15:00</div>
+    el.innerHTML = `<div class="breathe"></div><div class="kicker">Hands off the mouse. Breathe in 4 · hold 2 · out 4.</div><div class="t num" id="tt">${mins}:00</div>
       <div style="max-width:640px;font:600 20px/1.4 var(--font-display)" id="tq">${esc(rules[0] || q[0].q)}</div>
       <div class="row" style="justify-content:center"><button class="btn" id="tclose">I'm calm — close</button></div>`;
     el.classList.add("on");
     let k = 0;
     const iv = setInterval(() => { left--; $("#tt").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; if (left % 12 === 0) { k++; const all = rules.concat(q.map((x) => x.q)); $("#tq").textContent = all[k % all.length]; } if (left <= 0) { clearInterval(iv); $("#tt").textContent = "Done"; } }, 1000);
-    $("#tclose").onclick = () => { if (left > 0 && !confirm(`${Math.ceil(left / 60)} minutes left. The rule is 15. Close anyway?`)) return; clearInterval(iv); el.classList.remove("on"); };
+    $("#tclose").onclick = () => { if (left > 0 && !confirm(`${Math.ceil(left / 60)} minutes left. The rule is ${mins}. Close anyway?`)) return; clearInterval(iv); el.classList.remove("on"); };
   }
 
-  // ================================================================ NEWS / ECONOMIC CALENDAR
+  // ================================================================ ECONOMICS (calendar + headlines)
+  const CAT_LABEL = { fed: "Fed & rates", data: "Economic data", policy: "Policy & world", earnings: "Earnings", tech: "Big tech & AI", market: "Market" };
+  const CAT_CHIP = { fed: "acc", data: "warn", policy: "loss", earnings: "info", tech: "", market: "" };
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "now" : m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; };
+  async function loadNews(force) {
+    if (!A.SERVER) return A.NEWS;
+    try { const r = await fetch("/api/news" + (force ? "?force=1" : "")); if (r.ok) { const d = await r.json(); if (d.items) return d; } } catch {}
+    return A.NEWS;
+  }
+  function headlineRow(n) {
+    return `<a class="hl ${n.heads ? "heads" : ""}" href="${esc(n.link)}" target="_blank" rel="noopener"><span class="tm">${ago(n.time)}<br><span class="dim" style="font-size:11px">${esc(A.fmtTime(new Date(n.time), "America/New_York"))} ET</span></span>
+      <span><span class="t">${esc(n.title)}</span><span class="m"><span>${esc(n.publisher || "")}</span><span class="chip ${CAT_CHIP[n.cat] || ""}">${esc(CAT_LABEL[n.cat] || "Market")}</span>${(n.tickers || []).slice(0, 4).map((t) => `<span class="dim">${esc(t)}</span>`).join("")}</span></span></a>`;
+  }
   A.VIEWS.news = (main, rest) => {
-    const tab = rest[0] || "ff";
+    const tab = rest[0] === "headlines" ? "headlines" : "calendar";
     const s = S();
-    const all = (A.CAL.events || []).filter((e) => s.currencies.includes(e.country) && s.impacts.includes(e.impact)).sort((a, b) => (a.date < b.date ? -1 : 1));
-    const now = Date.now();
-    const nextHigh = all.find((e) => new Date(e.date) > now && e.impact === "High");
-    const days = {}; all.forEach((e) => (days[A.tzParts(new Date(e.date), "America/New_York").date] ||= []).push(e));
-    const ccys = ["USD", "EUR", "GBP", "JPY", "CNY", "CAD", "AUD", "CHF", "NZD"];
-    main.innerHTML = A.topbar("Economic Calendar", "Red and orange folder news for the week. Times in ET with your local time.",
-      `<div class="seg"><button class="${tab === "ff" ? "on" : ""}" onclick="location.hash='#news/ff'">Red/orange folders</button><button class="${tab === "tv" ? "on" : ""}" onclick="location.hash='#news/tv'">Live calendar</button><button class="${tab === "headlines" ? "on" : ""}" onclick="location.hash='#news/headlines'">Headlines</button></div>`) +
-      (tab === "ff" ? `<div class="grid g3">
-        <div class="card span2">${A.CAL.events?.length ? Object.entries(days).map(([d, evs]) => `<div class="kicker" style="margin:${d === Object.keys(days)[0] ? 0 : 18}px 0 6px">${esc(fmtDate(d, { weekday: "long", month: "short", day: "numeric" }))}${d === A.etNow().date ? " · TODAY" : ""}</div>` +
-          evs.map((e) => { const t = new Date(e.date); const past = t < now; return `<div class="ev-row ${past ? "past" : ""} ${e === nextHigh ? "nextup" : ""}"><span class="num">${esc(A.fmtTime(t, "America/New_York"))}<br><span class="dim" style="font-size:11px">${esc(A.fmtTime(t, s.localTz))} local</span></span><span class="folder ${esc(e.impact)}" title="${esc(e.impact)}"></span><span><b>${esc(e.title)}</b> <span class="chip">${esc(e.country)}</span></span><span class="ev-nums">${e.actual ? `<span>A <b>${esc(e.actual)}</b></span>` : ""}<span>F <b>${esc(e.forecast || "—")}</b></span><span>P <b>${esc(e.previous || "—")}</b></span></span></div>`; }).join("")).join("") || `<div class="empty">No matching events.</div>`
-          : `<div class="empty">ForexFactory data loads with the sync. Until then, use the Live calendar tab.</div>`}</div>
+    main.innerHTML = A.topbar("Economics", tab === "calendar" ? "Red and orange folder news for the week. Times in ET with your local time." : "News moving the Nasdaq and S&P 500 — what you should know before the open.",
+      `<div class="seg"><button class="${tab === "calendar" ? "on" : ""}" onclick="location.hash='#news/calendar'">Economic calendar</button><button class="${tab === "headlines" ? "on" : ""}" onclick="location.hash='#news/headlines'">Headlines</button></div>`) + `<div id="econ"></div>`;
+    A.wireTopbar(main);
+    const box = $("#econ", main);
+    const upcomingHigh = (A.CAL.events || []).filter((e) => s.currencies.includes(e.country) && e.impact === "High" && new Date(e.date) > Date.now()).sort((a, b) => (a.date < b.date ? -1 : 1));
+    if (tab === "calendar") {
+      const all = (A.CAL.events || []).filter((e) => s.currencies.includes(e.country) && s.impacts.includes(e.impact)).sort((a, b) => (a.date < b.date ? -1 : 1));
+      const now = Date.now(), nextHigh = upcomingHigh[0];
+      const days = {}; all.forEach((e) => (days[A.tzParts(new Date(e.date), "America/New_York").date] ||= []).push(e));
+      const ccys = ["USD", "EUR", "GBP", "JPY", "CNY", "CAD", "AUD", "CHF", "NZD"];
+      box.innerHTML = `<div class="grid g3">
+        <div class="card span2">${A.CAL.events?.length ? Object.entries(days).map(([d, evs], di) => `<div class="kicker" style="margin:${di ? 18 : 0}px 0 6px">${esc(fmtDate(d, { weekday: "long", month: "short", day: "numeric" }))}${d === A.etNow().date ? " · TODAY" : ""}</div>` +
+          evs.map((e) => { const t = new Date(e.date); return `<div class="ev-row ${t < now ? "past" : ""} ${e === nextHigh ? "nextup" : ""}"><span class="num">${esc(A.fmtTime(t, "America/New_York"))}<br><span class="dim" style="font-size:11px">${esc(A.fmtTime(t, s.localTz))} local</span></span><span class="folder ${esc(e.impact)}" title="${esc(e.impact)}"></span><span><b>${esc(e.title)}</b> <span class="chip">${esc(e.country)}</span></span><span class="ev-nums">${e.actual ? `<span>A <b>${esc(e.actual)}</b></span>` : ""}<span>F <b>${esc(e.forecast || "—")}</b></span><span>P <b>${esc(e.previous || "—")}</b></span></span></div>`; }).join("")).join("") || `<div class="empty">No matching events.</div>`
+          : `<div class="empty">The economic calendar loads with the sync (ForexFactory). Press Sync, or wait for the next automatic sync.</div>`}</div>
         <div class="grid" style="align-content:start">
           <div class="card glow"><h3>Next red folder</h3>${nextHigh ? `<div style="font:600 20px var(--font-display)">${esc(nextHigh.title)}</div><div class="mut">${esc(fmtDate(A.tzParts(new Date(nextHigh.date), "America/New_York").date))} · ${esc(A.fmtTime(new Date(nextHigh.date), "America/New_York"))} ET</div><div class="num" id="nhcd" style="font:700 30px var(--font-num);margin-top:10px"></div>` : `<p class="mut">None left this week.</p>`}</div>
           <div class="card"><h3>Filters</h3><div class="kicker">Impact</div><div class="chips" style="margin:8px 0 14px">${["High", "Medium", "Low", "Holiday"].map((i) => `<label class="chip" style="cursor:pointer"><input type="checkbox" data-imp="${i}" ${s.impacts.includes(i) ? "checked" : ""}> <span class="folder ${i}" style="width:14px;height:11px"></span>${i}</label>`).join("")}</div>
-            <div class="kicker">Currencies</div><div class="chips" style="margin-top:8px">${ccys.map((c) => `<label class="chip" style="cursor:pointer"><input type="checkbox" data-ccy="${c}" ${s.currencies.includes(c) ? "checked" : ""}>${c}</label>`).join("")}</div>
+            <div class="kicker">Currencies</div><div class="chips" style="margin-top:8px">${ccys.map((cc) => `<label class="chip" style="cursor:pointer"><input type="checkbox" data-ccy="${cc}" ${s.currencies.includes(cc) ? "checked" : ""}>${cc}</label>`).join("")}</div>
             <p class="mut" style="font-size:12px;margin-top:14px">Source: ${esc(A.CAL.source || "ForexFactory")}${A.CAL.syncedAt ? " · synced " + esc(new Date(A.CAL.syncedAt).toLocaleString()) : ""}</p></div>
           <div class="card"><h3>Rules for news days</h3><ul class="rv-list" style="font-size:14px"><li>No position open into a red folder release.</li><li>8:30 data → let the 9:30 open and 10am candle form first.</li><li>FOMC (2pm) days: sit out NY AM; the 2pm 4H PO3 is the only model.</li><li>CPI / NFP: wait for the first 15m candle after the release.</li></ul></div>
-        </div></div>`
-      : tab === "tv" ? `<div class="card"><div id="tvCal" style="min-height:640px"></div><p class="mut" style="font-size:12px">Live economic calendar by TradingView (US, medium + high importance).</p></div>`
-      : `<div class="card"><div id="tvNews" style="min-height:700px"></div><p class="mut" style="font-size:12px">Live market headlines by TradingView.</p></div>`);
-    A.wireTopbar(main);
-    $$("[data-imp]", main).forEach((c) => (c.onchange = () => { s.impacts = $$("[data-imp]", main).filter((x) => x.checked).map((x) => x.dataset.imp); A.save(); A.route(); }));
-    $$("[data-ccy]", main).forEach((c) => (c.onchange = () => { s.currencies = $$("[data-ccy]", main).filter((x) => x.checked).map((x) => x.dataset.ccy); A.save(); A.route(); }));
-    if (nextHigh) { const el = $("#nhcd", main); const t = () => { if (!document.body.contains(el)) return clearInterval(iv); el.textContent = cd((new Date(nextHigh.date) - Date.now()) / 60000); }; const iv = setInterval(t, 1000); t(); }
-    const dark = !(A.THEMES[s.theme] || {}).light;
-    if (tab === "tv") tvWidget($("#tvCal", main), "embed-widget-events.js", { colorTheme: dark ? "dark" : "light", isTransparent: true, width: "100%", height: 640, locale: "en", importanceFilter: "0,1", countryFilter: "us" });
-    if (tab === "headlines") tvWidget($("#tvNews", main), "embed-widget-timeline.js", { feedMode: "all_symbols", isTransparent: true, displayMode: "regular", width: "100%", height: 700, colorTheme: dark ? "dark" : "light", locale: "en" });
+        </div></div>`;
+      $$("[data-imp]", box).forEach((cb) => (cb.onchange = () => { s.impacts = $$("[data-imp]", box).filter((x) => x.checked).map((x) => x.dataset.imp); A.save(); A.route(); }));
+      $$("[data-ccy]", box).forEach((cb) => (cb.onchange = () => { s.currencies = $$("[data-ccy]", box).filter((x) => x.checked).map((x) => x.dataset.ccy); A.save(); A.route(); }));
+      if (nextHigh) { const el = $("#nhcd", box); const t = () => { if (!document.body.contains(el)) return clearInterval(iv); el.textContent = cd((new Date(nextHigh.date) - Date.now()) / 60000); }; const iv = setInterval(t, 1000); t(); }
+      return;
+    }
+    // headlines
+    const st = A.store.get("hlfilter", { cat: "all", heads: false, q: "" });
+    let data = A.NEWS;
+    const render = () => {
+      const items = data.items || [];
+      const list = items.filter((n) => (st.cat === "all" || n.cat === st.cat) && (!st.heads || n.heads) && (!st.q || n.title.toLowerCase().includes(st.q.toLowerCase())));
+      const counts = {}; items.forEach((n) => (counts[n.cat] = (counts[n.cat] || 0) + 1));
+      const heads = items.filter((n) => n.heads && Date.now() - n.time < 24 * 36e5).slice(0, 7);
+      box.innerHTML = `<div class="grid g3">
+        <div class="card span2"><div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
+          <div class="chips">${[["all", `All ${items.length}`], ...Object.keys(CAT_LABEL).filter((k) => counts[k]).map((k) => [k, `${CAT_LABEL[k]} ${counts[k]}`])].map(([k, l]) => `<button class="chip ${st.cat === k ? "acc" : ""}" data-cat="${k}" style="cursor:pointer;border:0">${esc(l)}</button>`).join("")}</div>
+          <div style="flex:1"></div><label class="chip" style="cursor:pointer"><input type="checkbox" id="hlHeads" ${st.heads ? "checked" : ""}> Heads-up only</label></div>
+          <input type="search" id="hlq" placeholder="Search headlines…" value="${esc(st.q)}" style="margin-bottom:8px">
+          <div id="hlList">${list.map(headlineRow).join("") || `<div class="empty">${items.length ? "Nothing matches." : "Headlines load from Yahoo Finance, CNBC, MarketWatch, the Fed and Google News when the dashboard runs through the launcher (http://localhost:4848)."}</div>`}</div></div>
+        <div class="grid" style="align-content:start">
+          <div class="card glow"><h3>Heads up <span class="r">last 24h</span></h3>${heads.length ? heads.map((n) => `<a href="${esc(n.link)}" target="_blank" rel="noopener" style="display:block;color:inherit;text-decoration:none;padding:8px 0;border-bottom:1px solid var(--line)"><div style="font-weight:600;font-size:14px;line-height:1.35">${esc(n.title)}</div><div class="mut" style="font-size:12px;margin-top:3px">${ago(n.time)} · ${esc(n.publisher || "")} · ${esc(CAT_LABEL[n.cat])}</div></a>`).join("") : `<p class="mut">Nothing flagged in the last 24 hours.</p>`}</div>
+          <div class="card"><h3>Red folders ahead</h3>${upcomingHigh.length ? upcomingHigh.slice(0, 6).map((e) => `<div class="between" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="row" style="gap:8px"><span class="folder High"></span>${esc(e.title)}</span><span class="mut num" style="font-size:12px;text-align:right">${esc(fmtDate(A.tzParts(new Date(e.date), "America/New_York").date, { weekday: "short" }))} ${esc(A.fmtTime(new Date(e.date), "America/New_York"))}</span></div>`).join("") : `<p class="mut">${A.CAL.events?.length ? "None left this week." : "Loads with the sync."}</p>`}<a class="btn sm ghost" href="#news/calendar" style="margin-top:12px">Economic calendar →</a></div>
+          <div class="card"><h3>Sources</h3><p class="mut" style="font-size:13px;margin-top:0">Yahoo Finance (Nasdaq, S&P 500, NQ, ES, QQQ, SPY, 10-year yield, mega-caps), CNBC, MarketWatch, Federal Reserve press releases and Google News. Filtered to market-moving headlines.${data.syncedAt ? ` Updated ${esc(new Date(data.syncedAt).toLocaleTimeString())}.` : ""}</p>
+            <button class="btn sm" id="hlRefresh">${ICONS.sync}Refresh</button></div>
+        </div></div>`;
+      $$("[data-cat]", box).forEach((b) => (b.onclick = () => { st.cat = b.dataset.cat; A.store.set("hlfilter", st); render(); }));
+      $("#hlHeads", box).onchange = (e) => { st.heads = e.target.checked; A.store.set("hlfilter", st); render(); };
+      const q = $("#hlq", box); q.oninput = (e) => { st.q = e.target.value; A.store.set("hlfilter", st); const pos = q.selectionStart; render(); const nq = $("#hlq", box); nq.focus(); nq.setSelectionRange(pos, pos); };
+      $("#hlRefresh", box).onclick = async (e) => { e.currentTarget.disabled = true; data = await loadNews(true); render(); A.toast(A.SERVER ? "Headlines refreshed" : "Open http://localhost:4848 for live headlines"); };
+    };
+    render();
+    loadNews(false).then((d) => { if (d && d !== data && document.body.contains(box)) { data = d; render(); } });
   };
-  function tvWidget(el, file, cfg) {
-    el.innerHTML = `<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div></div>`;
-    const sc = document.createElement("script");
-    sc.src = "https://s3.tradingview.com/external-embedding/" + file; sc.async = true; sc.textContent = JSON.stringify(cfg);
-    el.firstChild.appendChild(sc);
-  }
 
   // ================================================================ SETTINGS
   A.VIEWS.settings = (main) => {
     const s = S();
     const T = A.THEMES;
+    const tf = A.store.get("tfilter", "All"), favs = s.themePool || [], cur = A.themeKey();
     main.innerHTML = A.topbar("Themes & Settings", "Make it yours. Everything saves instantly on this device.") +
-      `<div class="card"><h3>Theme</h3><div class="themes">${Object.entries(T).map(([k, t]) => `<button class="theme ${s.theme === k ? "on" : ""}" data-theme="${k}"><div class="pv" style="background:${t.grad.includes("gradient") ? t.grad : t.bg}"><i style="width:70%;background:${t.acc}"></i><i style="width:45%;background:${t.acc2}"></i><i style="width:30%;background:${t.ink};opacity:.5"></i></div><div class="nm">${esc(t.name)}<small>${esc(t.desc)}</small></div></button>`).join("")}</div></div>
+      `<div class="card"><div class="between" style="flex-wrap:wrap;gap:10px"><h3 style="margin:0">Theme <span class="mut" style="font-weight:400;font-size:13px">${Object.keys(T).length} themes · ★ = favourite</span></h3>
+        <div class="row" style="flex-wrap:wrap"><div class="seg" id="tgf">${["All", "★", ...(A.THEME_GROUPS || [])].map((g) => `<button data-g="${g}" class="${tf === g ? "on" : ""}">${g}</button>`).join("")}</div><button class="btn sm" id="shuffle">🎲 Shuffle</button></div></div>
+        <label class="switch" style="margin-top:14px">New theme every morning (from your ★ favourites, or all themes if none)<input type="checkbox" id="daily" ${s.themeDaily ? "checked" : ""}></label>
+        ${(tf === "All" ? A.THEME_GROUPS || ["All"] : [tf]).map((g) => { const keys = Object.keys(T).filter((k) => (g === "★" ? favs.includes(k) : g === "All" || (T[k].group || "Dark") === g)); return keys.length ? `<div class="kicker" style="margin:20px 0 10px">${esc(g === "★" ? "Favourites" : g)}</div><div class="themes">${keys.map((k) => { const t = T[k]; return `<button class="theme ${cur === k ? "on" : ""}" data-theme="${k}"><div class="pv" style="background:${t.grad.includes("gradient") ? t.grad : t.bg}"><span class="fav ${favs.includes(k) ? "on" : ""}" data-fav="${k}" title="Favourite">★</span><i style="width:70%;background:${t.acc}"></i><i style="width:45%;background:${t.acc2}"></i><i style="width:30%;background:${t.ink};opacity:.5"></i></div><div class="nm">${esc(t.name)}<small>${esc(t.desc)}</small></div></button>`; }).join("")}</div>` : g === "★" ? `<p class="mut">Tap the ★ on any theme to add it here.</p>` : ""; }).join("")}</div>
       <div class="grid g3 mt">
         <div class="card"><h3>Colour & type</h3>
-          <div class="field"><span>Accent</span><div class="row"><input type="color" id="acc" value="${s.accent || T[s.theme].acc}"><input type="color" id="acc2" value="${s.accent2 || T[s.theme].acc2}"><button class="btn sm ghost" id="accReset">Theme default</button></div></div>
+          <div class="field"><span>Accent</span><div class="row"><input type="color" id="acc" value="${s.accent || T[cur].acc}"><input type="color" id="acc2" value="${s.accent2 || T[cur].acc2}"><button class="btn sm ghost" id="accReset">Theme default</button></div></div>
           <div class="field"><span>Font pairing</span><select id="font"><option value="">Theme default</option>${Object.entries(A.FONTS).map(([k, f]) => `<option value="${k}" ${s.font === k ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></div>
           <div class="field"><span>Corner radius · ${s.radius}px</span><input type="range" id="radius" min="4" max="30" value="${s.radius}"></div>
           <div class="field"><span>Glass blur · ${s.blur}px</span><input type="range" id="blur" min="0" max="40" value="${s.blur}"></div>
@@ -614,7 +702,13 @@
       </div>`;
     A.wireTopbar(main);
     const upd = (k, v, rerender) => { s[k] = v; A.save(); A.applyTheme(); if (rerender) A.route(); };
-    $$("[data-theme]", main).forEach((b) => (b.onclick = () => { s.accent = ""; s.accent2 = ""; upd("theme", b.dataset.theme, true); }));
+    $$("[data-theme]", main).forEach((b) => (b.onclick = (e) => {
+      if (e.target.closest("[data-fav]")) { const k = e.target.closest("[data-fav]").dataset.fav; s.themePool = favs.includes(k) ? favs.filter((x) => x !== k) : [...favs, k]; A.save(); A.applyTheme(); return A.route(); }
+      s.accent = ""; s.accent2 = ""; s.themeDaily = false; upd("theme", b.dataset.theme, true);
+    }));
+    $$("[data-g]", main).forEach((b) => (b.onclick = () => { A.store.set("tfilter", b.dataset.g); A.route(); }));
+    $("#shuffle", main).onclick = () => { const ks = Object.keys(T).filter((k) => k !== cur); s.accent = ""; s.accent2 = ""; s.themeDaily = false; upd("theme", ks[Math.floor(Math.random() * ks.length)], true); };
+    $("#daily", main).onchange = (e) => upd("themeDaily", e.target.checked, true);
     $("#acc", main).oninput = (e) => upd("accent", e.target.value); $("#acc2", main).oninput = (e) => upd("accent2", e.target.value);
     $("#accReset", main).onclick = () => { s.accent = ""; upd("accent2", "", true); };
     $("#font", main).onchange = (e) => upd("font", e.target.value);
@@ -631,8 +725,8 @@
     $("#bal", main).onchange = (e) => upd("startBalance", +e.target.value || 0);
     $("#tz", main).onchange = (e) => { try { new Intl.DateTimeFormat("en-US", { timeZone: e.target.value }); upd("localTz", e.target.value); } catch { A.toast("Unknown time zone (example: America/Edmonton)"); } };
     $("#syncNow", main).onclick = (e) => A.triggerSync(e.currentTarget);
-    $("#exp", main).onclick = () => { const data = { settings: s, local: Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("tos.")).map((k) => [k, localStorage.getItem(k)])) }; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = "ar15nq-settings.json"; a.click(); };
-    $("#imp", main).onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { const d = JSON.parse(t); Object.assign(s, d.settings || {}); Object.entries(d.local || {}).forEach(([k, v]) => localStorage.setItem(k, v)); A.save(); A.applyTheme(); A.route(); A.toast("Imported"); }); };
+    $("#exp", main).onclick = () => { const data = { settings: s, content: content(), local: Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("tos.")).map((k) => [k, localStorage.getItem(k)])) }; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = "ar15nq-settings.json"; a.click(); };
+    $("#imp", main).onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { const d = JSON.parse(t); Object.assign(s, d.settings || {}); Object.entries(d.local || {}).forEach(([k, v]) => localStorage.setItem(k, v)); A.save(); if (d.content) saveContent(d.content); A.applyTheme(); A.route(); A.toast("Imported"); }); };
     $("#rst", main).onclick = () => { const keep = { name: s.name, extraQuotes: s.extraQuotes, beThreshold: s.beThreshold, startBalance: s.startBalance, localTz: s.localTz }; Object.assign(s, A.DEFAULTS, keep); A.save(); A.applyTheme(); A.route(); };
   };
   const BG_PRESETS = [

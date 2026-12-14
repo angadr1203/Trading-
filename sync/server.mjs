@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { fetchNews } from "./news.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DASH = path.resolve(here, "..", "dashboard");
@@ -27,8 +28,41 @@ function runSync(extra = []) {
   return true;
 }
 
+// live headlines, cached for 5 minutes and mirrored to data/news-data.js for offline use
+let news = { at: 0, data: null, pending: null };
+async function getNews(force) {
+  if (!force && news.data && Date.now() - news.at < 5 * 60 * 1000) return news.data;
+  news.pending ||= fetchNews().then((d) => {
+    if (d.items.length) {
+      news = { at: Date.now(), data: d, pending: null };
+      const f = path.join(DASH, "data", "news-data.js");
+      fs.writeFileSync(f + ".tmp", `window.TJ_NEWS = ${JSON.stringify(d)};\n`); fs.renameSync(f + ".tmp", f);
+    } else news.pending = null;
+    return news.data || d;
+  }).catch((e) => { news.pending = null; throw e; });
+  return news.pending;
+}
+const json = (res, code, obj) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(obj)); };
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
+  if (url.pathname === "/api/news") {
+    getNews(url.searchParams.has("force")).then((d) => json(res, 200, d)).catch((e) => json(res, 502, { error: e.message }));
+    return;
+  }
+  if (url.pathname === "/api/content" && req.method === "POST") {
+    let body = "";
+    req.on("data", (c) => { body += c; if (body.length > 4e6) req.destroy(); });
+    req.on("end", () => {
+      try {
+        const obj = JSON.parse(body);
+        const f = path.join(DASH, "data", "content.js");
+        fs.writeFileSync(f + ".tmp", `window.TJ_CONTENT = ${JSON.stringify(obj)};\n`); fs.renameSync(f + ".tmp", f);
+        json(res, 200, { ok: true });
+      } catch (e) { json(res, 400, { error: e.message }); }
+    });
+    return;
+  }
   if (url.pathname === "/api/status") {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     return res.end(JSON.stringify(state));

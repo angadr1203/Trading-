@@ -305,3 +305,30 @@ svg text { fill: var(--mut); font-family: var(--font-body); }
   .lab { grid-template-columns: 1fr; } .tree { position: static; max-height: none; }
   .cal, .cal.weekends { grid-template-columns: repeat(5, minmax(0, 1fr)); } .wk { display: none; } .day { min-height: 74px; } .day .t { display: none; }
 }
+
+/* headlines */
+.hl { display: grid; grid-template-columns: 70px 1fr; gap: 14px; padding: 12px 8px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; border-radius: 10px; transition: background .15s; }
+.hl:hover { background: var(--surface2); }
+.hl .tm { font: 600 13px var(--font-num); color: var(--mut); line-height: 1.4; }
+.hl .t { font-weight: 600; line-height: 1.38; display: block; }
+.hl.heads .t::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-right: 8px; vertical-align: 2px; box-shadow: 0 0 8px var(--warn); }
+.hl .m { font-size: 12px; color: var(--mut); margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.hl .m .chip { font-size: 11px; padding: 2px 8px; }
+
+/* inline editor */
+.ed-item { display: flex; align-items: flex-start; gap: 4px; padding: 6px 8px; border: 1px dashed var(--line2); border-radius: var(--radius-sm); margin-bottom: 6px; background: var(--surface2); }
+.ed-t { flex: 1; outline: none; min-height: 1.5em; padding: 2px 6px; border-radius: 6px; line-height: 1.5; }
+.ed-t:empty::before { content: "Type here…"; color: var(--dim); }
+.ed-t:focus, .ed-st:focus { background: color-mix(in srgb, var(--acc) 14%, transparent); outline: none; }
+.ed-st { outline: none; border-radius: 6px; padding: 2px 6px; cursor: text; }
+.ed-b { border: 0; background: transparent; color: var(--mut); cursor: pointer; padding: 3px 7px; border-radius: 6px; font-size: 13px; line-height: 1.2; }
+.ed-b:hover { background: var(--surface); color: var(--ink); }
+.ed-b.del:hover { color: var(--loss); }
+.ed-add { margin-top: 4px; }
+.ed-secs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-bottom: 14px; }
+@media (max-width: 900px) { .ed-secs { grid-template-columns: 1fr; } }
+
+/* theme favourites */
+.theme .pv .fav { position: absolute; top: 8px; right: 10px; font-size: 16px; color: rgba(255,255,255,.35); text-shadow: 0 1px 4px rgba(0,0,0,.5); transition: color .15s, transform .15s; }
+.theme .pv .fav:hover { transform: scale(1.2); color: #fff; }
+.theme .pv .fav.on { color: #fbbf24; }

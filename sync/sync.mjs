@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Trading dashboard sync: Notion journal + notes -> dashboard/data/*.js, chart images -> dashboard/media/,
 // ForexFactory red/orange folder news, Claude daily review.
-// Usage: node sync.mjs [--full] [--skip-notion] [--skip-calendar] [--skip-review]
+// Usage: node sync.mjs [--full] [--skip-notion] [--skip-calendar] [--skip-news] [--skip-review]
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { fetchNews } from "./news.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, "..");
@@ -399,7 +400,7 @@ const REVIEW_SCHEMA = {
   },
 };
 
-async function syncReviews(data, calendar) {
+async function syncReviews(data, calendar, news) {
   if (!data) return;
   const hasCreds = process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || fs.existsSync(path.join(process.env.HOME || process.env.USERPROFILE || "", ".config", "anthropic"));
   if (!hasCreds) { log("No Anthropic credentials -> skipping automatic review (dashboard still shows its rule-based review)"); return; }
@@ -410,9 +411,12 @@ async function syncReviews(data, calendar) {
   store.reviews ||= {}; store.briefs ||= {};
 
   const textOf = (p) => blocksText(p.blocks).join("\n");
-  const rulesText = data.rules.map(textOf).join("\n");
-  const checklistText = data.checklist.map(textOf).join("\n");
-  const litText = data.notes.filter((n) => n.section !== "practice").map((n) => `# ${n.path.join(" / ")}\n${textOf(n)}`).join("\n\n").slice(0, 30000);
+  const noQT = (t) => t.split("\n").map((l) => l.split(/(?<=[.!?])\s+/).filter((x) => !/\bQT\b|quarterly theory/i.test(x)).join(" ")).filter((l) => l.trim()).join("\n");
+  const edited = readJs("content.js"); // rules / checklist / models edited in the dashboard
+  const listText = (secs) => (secs || []).map((x) => `${x.title}\n${(x.items || []).map((i) => "- " + i).join("\n")}`).join("\n");
+  const rulesText = noQT(edited ? `Hard rules\n${(edited.rules || []).map((r) => "- " + r).join("\n")}\n${listText(edited.mindset)}` : data.rules.map(textOf).join("\n"));
+  const checklistText = noQT(edited ? `Checklist\n${(edited.checklist || []).map((r) => "- " + r).join("\n")}\n${listText(edited.playbook)}` : data.checklist.map(textOf).join("\n"));
+  const litText = data.notes.filter((n) => n.section !== "practice" && !/quarterly theory|\bQT\b/i.test(n.title)).map((n) => `# ${n.path.join(" / ")}\n${textOf(n)}`).join("\n\n").slice(0, 30000);
   const system = [
     "You are a strict, supportive trading coach reviewing one day of a futures trader's journal (NQ / MNQ, ES and YM used for SMT).",
     "The trader is learning LIT (liquidity inducement theory) combined with AMD / PO3, trades the 10am 4H PO3 model, and only uses order blocks, rejection blocks and OB chains as POIs.",
@@ -422,7 +426,7 @@ async function syncReviews(data, calendar) {
     "",
     "## Trader's rules and psychology\n" + rulesText,
     "## Trader's checklist and models\n" + checklistText,
-    "## Trader's LIT / PO3 / QT notes (excerpt)\n" + litText,
+    "## Trader's LIT / PO3 notes (excerpt)\n" + litText,
   ].join("\n");
 
   const cutoff = addDays(new Date().toISOString().slice(0, 10), -CFG.review.daysBack - 2);
@@ -495,7 +499,7 @@ async function syncReviews(data, calendar) {
         fallbacks: "default",
         output_config: { effort: "medium" },
         system,
-        messages: [{ role: "user", content: `Write today's pre-market brief for ${today} in under 170 words, plain text, no headings. Cover: news risk timing (ET) from this list ${JSON.stringify(todays)}, and the one behavioural focus that the last reviews point to: ${JSON.stringify(lastReviews.map((r) => ({ date: r.date, focus: r.review.tomorrowFocus, broken: r.review.rulesBroken })))}. Do not predict direction.` }],
+        messages: [{ role: "user", content: `Write today's pre-market brief for ${today} in under 170 words, plain text, no headings. Cover: news risk timing (ET) from this list ${JSON.stringify(todays)}, the headlines a NQ / ES trader should be aware of from this list ${JSON.stringify((news?.items || []).filter((n) => n.heads && Date.now() - n.time < 20 * 36e5).slice(0, 12).map((n) => n.title))}, and the one behavioural focus that the last reviews point to: ${JSON.stringify(lastReviews.map((r) => ({ date: r.date, focus: r.review.tomorrowFocus, broken: r.review.rulesBroken })))}. Do not predict direction.` }],
       });
       if (res.stop_reason !== "refusal") {
         store.briefs[today] = { text: res.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim(), at: new Date().toISOString() };
@@ -515,8 +519,12 @@ async function syncReviews(data, calendar) {
   if (!args.has("--skip-calendar")) {
     try { calendar = await syncCalendar(); } catch (e) { log("Calendar sync failed:", e.message); }
   }
+  let news = null;
+  if (!args.has("--skip-news")) {
+    try { news = await fetchNews({ log }); if (news.items.length) writeJs("news-data.js", "TJ_NEWS", news); else log("news: no headlines fetched, keeping previous"); } catch (e) { log("News failed:", e.message); }
+  }
   if (!args.has("--skip-review")) {
-    try { await syncReviews(data, calendar || readJs("calendar-data.js")); } catch (e) { log("Review failed:", e.message); }
+    try { await syncReviews(data, calendar || readJs("calendar-data.js"), news || readJs("news-data.js")); } catch (e) { log("Review failed:", e.message); }
   }
   log("done");
 })();

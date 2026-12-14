@@ -74,8 +74,14 @@
     set: (k, v) => localStorage.setItem("tos." + k, JSON.stringify(v)),
   };
 
+  function themeKey() {
+    if (!S.themeDaily) return S.theme;
+    const pool = (S.themePool && S.themePool.length ? S.themePool : Object.keys(THEMES)).filter((k) => THEMES[k]);
+    const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+    return pool[(day * 7919) % pool.length] || S.theme;
+  }
   function applyTheme() {
-    const t = THEMES[S.theme] || THEMES.obsidian;
+    const t = THEMES[themeKey()] || THEMES.obsidian;
     const r = document.documentElement.style;
     const acc = S.accent || t.acc, acc2 = S.accent2 || t.acc2;
     const light = !!t.light;
@@ -108,6 +114,7 @@
   const RAW = window.TJ_DATA || { journal: [], notes: [], rules: [], checklist: [] };
   const CAL = window.TJ_CALENDAR || { events: [] };
   const REV = window.TJ_REVIEWS || { reviews: {}, briefs: {} };
+  const NEWS = window.TJ_NEWS || { items: [] };
 
   function parsePnl(title) {
     const s = String(title || "").replace(/_/g, "-");
@@ -368,8 +375,8 @@
 
   // ------------------------------------------------------------------ nav + router
   const NAV = [
-    ["home", "Today"], ["calendar", "Calendar"], ["review", "Daily Review"], ["journal", "Journal"], ["analytics", "Analytics"], null,
-    ["playbook", "Playbook"], ["lit", "LIT Lab"], ["mindset", "Mindset"], ["news", "Economic Calendar"], null,
+    ["home", "Today"], ["calendar", "Calendar"], ["review", "Daily Review"], ["analytics", "Analytics"], null,
+    ["playbook", "Playbook"], ["lit", "LIT Lab"], ["mindset", "Mindset"], ["news", "Economics"], null,
     ["card", "P&L Card"], ["settings", "Themes & Settings"],
   ];
   function buildNav() {
@@ -436,7 +443,7 @@
   window.App = {
     $, $$, esc, pad, iso, parseISO, addDays, MONTHS, DOW, ICONS, THEMES, FONTS, DEFAULTS,
     get S() { return S; }, set S(v) { S = v; }, save, store, applyTheme,
-    RAW, CAL, REV, get J() { return J; }, buildJournal, byDate, stats, classify, RES_LABEL, RES_CHIP, parsePnl, textOf, imagesOf,
+    RAW, CAL, REV, NEWS, themeKey, get J() { return J; }, buildJournal, byDate, stats, classify, RES_LABEL, RES_CHIP, parsePnl, textOf, imagesOf,
     money, moneyTxt, cls, pct, fmtDate, tzParts, etNow, fmtTime,
     areaChart, sparkline, barChart, donut, ring, bindTips,
     renderBlocks, wireContent, openLightbox, openDrawer, closeDrawer, toast,
