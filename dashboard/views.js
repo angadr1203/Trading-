@@ -219,7 +219,7 @@
         ${tile("Win rate", pct(s.winRate), `${s.wins}W · ${s.losses}L · ${s.be} BE`)}
         ${tile("Profit factor", isFinite(s.pf) ? s.pf.toFixed(2) : "∞", "gross win / gross loss")}
         ${tile("Expectancy", money(s.exp, { dec: 0 }), "per trading day", "", cls(s.exp))}
-        ${tile("Avg win / loss", `<span style="font-size:.8em"><span class="win">${money(s.avgW, { dec: 0 })}</span><span class="dim"> / </span><span class="loss">${money(s.avgL, { dec: 0 })}</span></span>`, s.avgL ? `ratio ${(s.avgW / Math.abs(s.avgL)).toFixed(2)}` : "")}
+        ${tile("Avg win / loss", `<span style="font-size:.66em"><span class="win">${money(s.avgW, { dec: 0 })}</span><span class="dim"> / </span><span class="loss">${money(s.avgL, { dec: 0 })}</span></span>`, s.avgL ? `ratio ${(s.avgW / Math.abs(s.avgL)).toFixed(2)}` : "")}
         ${tile("Streak", `${s.streak}${s.streakType === "w" ? "W" : s.streakType === "l" ? "L" : ""}`, `best ${s.bestW}W · worst ${s.worstL}L`, "", s.streakType === "w" ? "win" : s.streakType === "l" ? "loss" : "")}
       </div>
       <div class="grid g3 mt">
