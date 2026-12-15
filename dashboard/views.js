@@ -670,11 +670,29 @@
   };
 
   // ================================================================ SETTINGS
+  // phone access (shown only on the Mac itself; the server refuses /api/phone from other devices)
+  async function phoneCard(el) {
+    if (!A.SERVER || !el) return;
+    let d; try { const r = await fetch("/api/phone"); if (!r.ok) return; d = await r.json(); } catch { return; }
+    const draw = () => {
+      el.innerHTML = `<div class="card glow" style="margin-bottom:var(--gap)"><div class="between" style="flex-wrap:wrap;gap:10px"><h3 style="margin:0">📱 Open on your phone</h3><button class="btn sm ghost" id="newPin">New PIN</button></div>
+        <div class="grid g3" style="margin-top:12px;align-items:start">
+          <div><div class="kicker">PIN</div><div class="num" style="font:700 34px var(--font-num);letter-spacing:6px;margin-top:4px">${esc(d.pin)}</div></div>
+          <div class="span2"><div class="kicker">Address on the same Wi-Fi</div><div class="num" style="font:600 17px var(--font-num);margin:4px 0 2px;word-break:break-all">${esc(d.host)}</div>
+            ${d.ips.length ? `<div class="mut" style="font-size:13px">If that doesn't load: ${d.ips.map((u) => `<span class="num">${esc(u)}</span>`).join(" or ")}</div>` : ""}
+            ${d.tailscale.length ? `<div class="mut" style="font-size:13px;margin-top:4px">Away from home (Tailscale): <span class="num">${esc(d.tailscale[0])}</span></div>` : ""}</div>
+        </div>
+        <ol class="rv-list" style="font-size:13px;margin:12px 0 0;padding-left:18px"><li>Phone on the same Wi-Fi as this Mac. Open the address above in Safari.</li><li>Enter the PIN once — the phone remembers it.</li><li>Share button → <b>Add to Home Screen</b> for an app icon.</li></ol>
+        <p class="mut" style="font-size:12px;margin:10px 0 0">The Mac must be on and awake. "New PIN" signs out every phone. Themes and settings are saved per device.</p></div>`;
+      $("#newPin", el).onclick = async () => { if (!confirm("Make a new PIN? Phones will need to enter it again.")) return; const r = await fetch("/api/phone", { method: "POST" }); d = await r.json(); draw(); A.toast("New PIN made"); };
+    };
+    draw();
+  }
   A.VIEWS.settings = (main) => {
     const s = S();
     const T = A.THEMES;
     const tf = A.store.get("tfilter", "All"), favs = s.themePool || [], cur = A.themeKey();
-    main.innerHTML = A.topbar("Themes & Settings", "Make it yours. Everything saves instantly on this device.") +
+    main.innerHTML = A.topbar("Themes & Settings", "Make it yours. Everything saves instantly on this device.") + `<div id="phoneCard"></div>` +
       `<div class="card"><div class="between" style="flex-wrap:wrap;gap:10px"><h3 style="margin:0">Theme <span class="mut" style="font-weight:400;font-size:13px">${Object.keys(T).length} themes · ★ = favourite</span></h3>
         <div class="row" style="flex-wrap:wrap"><div class="seg" id="tgf">${["All", "★", ...(A.THEME_GROUPS || [])].map((g) => `<button data-g="${g}" class="${tf === g ? "on" : ""}">${g}</button>`).join("")}</div><button class="btn sm" id="shuffle">🎲 Shuffle</button></div></div>
         <label class="switch" style="margin-top:14px">New theme every morning (from your ★ favourites, or all themes if none)<input type="checkbox" id="daily" ${s.themeDaily ? "checked" : ""}></label>
@@ -736,6 +754,7 @@
     $("#exp", main).onclick = () => { const data = { settings: s, content: content(), local: Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("tos.")).map((k) => [k, localStorage.getItem(k)])) }; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = "ar15nq-settings.json"; a.click(); };
     $("#imp", main).onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { const d = JSON.parse(t); Object.assign(s, d.settings || {}); Object.entries(d.local || {}).forEach(([k, v]) => localStorage.setItem(k, v)); A.save(); if (d.content) saveContent(d.content); A.applyTheme(); A.route(); A.toast("Imported"); }); };
     $("#rst", main).onclick = () => { const keep = { name: s.name, extraQuotes: s.extraQuotes, beThreshold: s.beThreshold, startBalance: s.startBalance, localTz: s.localTz }; Object.assign(s, A.DEFAULTS, keep); A.save(); A.applyTheme(); A.route(); };
+    phoneCard($("#phoneCard", main));
   };
   const BG_PRESETS = [
     { n: "Violet nebula", css: "radial-gradient(circle at 30% 30%, #7c3aed, #1e1b4b 60%, #000)", stops: ["#7c3aed", "#1e1b4b", "#050310"] },

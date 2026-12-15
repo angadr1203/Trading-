@@ -26,6 +26,11 @@ lit-amd-90-day-protocol/   previous 90-day protocol tracker
 
 Playbook and Mindset start from the Notion pages (Trading Dashboard HQ → Rules & Psychology / Checklist & Models). Edits made in the dashboard are saved to `dashboard/data/content.js` and used by the daily review; "Reset to Notion" reloads the Notion version.
 
+
+## Open on your phone
+
+The dashboard server also accepts devices on your home Wi-Fi. Open **Themes & Settings** on the Mac. The "Open on your phone" card shows the address (for example `http://your-mac.local:4848`) and a 6-digit PIN. Open the address in Safari on the phone and enter the PIN once. Then use Share → Add to Home Screen. The Mac must be on and awake. For access away from home, install Tailscale (free personal plan) on the Mac and the phone; the card then also shows the Tailscale address. "New PIN" signs out every phone.
+
 ## Setup (once, ~5 minutes)
 
 Requires Node.js 18+.
