@@ -277,18 +277,18 @@
 
     main.innerHTML = A.topbar(`${greet}${S().name ? ", " + esc(S().name) : ""}.`, esc(now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })) + (now.getDay() % 6 === 0 ? " · Market weekend: study, backtest, rest." : "")) +
       `<div class="grid g3">
-        <div class="card hero glow span2"><div class="kicker">Quote of the day</div>
+        <div class="card hero glow span2" data-w="hero"><div class="kicker">Quote of the day</div>
           <div class="greet" style="margin-top:10px">Trade the <em>plan</em>, not the P&L.</div>
           <div class="quote">${esc(q.q)}</div><div class="src">— ${esc(q.a)}</div>
           <div class="row" style="margin-top:22px"><a class="btn primary" href="#playbook">${ICONS.playbook}Pre-market checklist <span class="num" style="opacity:.8">${done}/${items.length}</span></a>
           <a class="btn" href="${esc(todays ? todays.url : NOTION_DB())}" target="_blank" rel="noopener">${ICONS.ext}${todays ? "Today's Notion page" : "Open journal in Notion"}</a>
           <a class="btn ghost" href="#mindset">${ICONS.mindset}Rules</a></div></div>
-        <div class="card"><h3>Next up <span class="r">ET</span></h3><div id="nextUp"></div>
+        <div class="card" data-w="next"><h3>Next up <span class="r">ET</span></h3><div id="nextUp"></div>
           <div class="kicker" style="margin-top:18px">Today's news (${news.length})</div>
           <div style="margin-top:8px">${news.length ? news.slice(0, 5).map((n) => `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="row" style="gap:8px"><span class="folder ${esc(n.impact)}"></span>${esc(n.title)}</span><span class="mut num">${esc(A.fmtTime(new Date(n.date), "America/New_York"))}</span></div>`).join("") : `<div class="mut" style="font-size:14px">${A.CAL.events?.length ? "No red/orange folder news today." : "Sync to load ForexFactory news."} <a href="#news">Calendar →</a></div>`}</div></div>
-        ${S().showTimeline ? `<div class="card spanall"><h3>Session map <span class="r">6pm → 5pm ET · local ${esc(S().localTz)}</span></h3>${timelineHTML()}</div>` : ""}
+        ${S().showTimeline ? `<div class="card spanall" data-w="timeline"><h3>Session map <span class="r">6pm → 5pm ET · local ${esc(S().localTz)}</span></h3>${timelineHTML()}</div>` : ""}
       </div>
-      <div class="grid g6 mt">
+      <div class="grid g6 mt" data-w="kpis">
         ${tile("Net P&L", money(s.net, { dec: 0 }), `${s.days} trading days`, A.sparkline(s.curve.map((c) => c.v), s.net >= 0 ? "var(--win)" : "var(--loss)"), cls(s.net))}
         ${tile("Win rate", pct(s.winRate), `${s.wins}W · ${s.losses}L · ${s.be} BE`)}
         ${tile("Profit factor", isFinite(s.pf) ? s.pf.toFixed(2) : "∞", "gross win / gross loss")}
@@ -297,20 +297,20 @@
         ${tile("Streak", `${s.streak}${s.streakType === "w" ? "W" : s.streakType === "l" ? "L" : ""}`, `best ${s.bestW}W · worst ${s.worstL}L`, "", s.streakType === "w" ? "win" : s.streakType === "l" ? "loss" : "")}
       </div>
       <div class="grid g3 mt">
-        <div class="card span2"><h3>Equity curve <span class="r">all time · max DD ${moneyTxt(Math.round(s.mdd))}</span></h3>${A.areaChart(s.curve, { h: 380 })}</div>
-        <div class="card"><h3>This week <span class="r num ${cls(wkNet)}">${money(wkNet)}</span></h3>
+        <div class="card span2" data-w="equity"><h3>Equity curve <span class="r">all time · max DD ${moneyTxt(Math.round(s.mdd))}</span></h3>${A.areaChart(s.curve, { h: 380 })}</div>
+        <div class="card" data-w="week"><h3>This week <span class="r num ${cls(wkNet)}">${money(wkNet)}</span></h3>
           ${wk.map((x) => `<div class="between" style="padding:9px 0;border-bottom:1px solid var(--line);cursor:${x.e ? "pointer" : "default"}" ${x.e ? `data-day="${x.d}"` : ""}><span>${esc(fmtDate(x.d))}</span><span class="num ${x.e?.pnl != null ? cls(x.e.pnl) : "dim"}">${x.e ? (x.e.pnl != null ? money(x.e.pnl) : esc(RES_LABEL[x.e.res])) : "—"}</span></div>`).join("")}
           <div class="row" style="margin-top:16px;gap:16px">${A.ring(items.length ? done / items.length : 0, { size: 92, label: `${done}/${items.length}`, sub: "checklist", color: done === items.length && items.length ? "var(--win)" : "var(--acc)" })}
           <div><div class="kicker">Discipline</div><div style="margin-top:4px">${daysSinceBlown != null ? `<b class="num">${daysSinceBlown}</b> days since last blown account` : "No blown accounts logged"}</div><div class="mut" style="font-size:13px">${streak ? `${streak} green days in a row` : "Next green day starts the streak"}</div></div></div></div>
       </div>
       <div class="grid g3 mt">
-        <div class="card"><h3>Coming into the market <span class="r"><a href="#news/headlines">Headlines →</a></span></h3>${brief ? `<p style="white-space:pre-wrap;margin:0">${esc(brief)}</p>` : autoBrief(news)}<div class="kicker" style="margin-top:16px">Heads up</div><div id="homeHl" style="margin-top:6px">${homeHeadlines(A.NEWS)}</div></div>
-        <div class="card">${last ? `<h3>Last journal entry <span class="r">${esc(fmtDate(last.date))}</span></h3>
+        <div class="card" data-w="brief"><h3>Coming into the market <span class="r"><a href="#news/headlines">Headlines →</a></span></h3>${brief ? `<p style="white-space:pre-wrap;margin:0">${esc(brief)}</p>` : autoBrief(news)}<div class="kicker" style="margin-top:16px">Heads up</div><div id="homeHl" style="margin-top:6px">${homeHeadlines(A.NEWS)}</div></div>
+        <div class="card" data-w="last">${last ? `<h3>Last journal entry <span class="r">${esc(fmtDate(last.date))}</span></h3>
           ${last.images[0] ? `<img src="${esc(last.images[0])}" style="width:100%;height:150px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:pointer" data-day="${last.date}">` : ""}
           <div class="between" style="margin-top:10px"><b class="num ${last.pnl != null ? cls(last.pnl) : ""}">${last.pnl != null ? money(last.pnl) : esc(last.title)}</b><span class="chip ${RES_CHIP[last.res]}">${esc(RES_LABEL[last.res])}</span></div>
           <p class="mut" style="font-size:14px;margin:8px 0 0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">${esc(last.text.slice(0, 500))}</p>
           <div class="row" style="margin-top:12px"><button class="btn sm" data-day="${last.date}">Open day</button><a class="btn sm ghost" href="#review/${last.date}">Review</a></div>` : `<h3>Last journal entry</h3><div class="empty">Nothing yet</div>`}</div>
-        <div class="card"><h3>LIT practice <span class="r"><a href="#lit">LIT Lab →</a></span></h3>
+        <div class="card" data-w="lit"><h3>LIT practice <span class="r"><a href="#lit">LIT Lab →</a></span></h3>
           <div class="row" style="gap:18px">${A.ring(Math.min(1, practice.length / 30), { size: 92, label: String(practice.length), sub: "pages", color: "var(--acc2)" })}
           <div><div>Goal: one LIT practice page every trading day.</div><div class="mut" style="font-size:13px;margin-top:4px">${practice.length ? "Latest: " + esc(practice.sort((a, b) => (a.edited < b.edited ? 1 : -1))[0].title) : "Start today's page in Notion → Trading Notes → LIT Practice."}</div></div></div>
           <div class="kicker" style="margin-top:16px">Last 30 trading days</div>
@@ -692,14 +692,14 @@
     const s = S();
     const T = A.THEMES;
     const tf = A.store.get("tfilter", "All"), favs = s.themePool || [], cur = A.themeKey();
-    main.innerHTML = A.topbar("Themes & Settings", "Make it yours. Everything saves instantly on this device.") + `<div id="phoneCard"></div>` +
+    main.innerHTML = A.topbar("Themes & Settings", "Make it yours. Everything saves instantly on this device.") + `<div class="card glow" style="margin-bottom:var(--gap)"><div class="between" style="flex-wrap:wrap"><div><h3 style="margin:0 0 4px">Studio</h3><span class="mut">Complete looks, a colour pad, living backdrops, 20 fonts, surfaces, motion and layout, with undo.</span></div><button class="btn primary" id="openStudio">${ICONS.studio}Open Studio</button></div></div><div id="phoneCard"></div>` +
       `<div class="card"><div class="between" style="flex-wrap:wrap;gap:10px"><h3 style="margin:0">Theme <span class="mut" style="font-weight:400;font-size:13px">${Object.keys(T).length} themes · ★ = favourite</span></h3>
         <div class="row" style="flex-wrap:wrap"><div class="seg" id="tgf">${["All", "★", ...(A.THEME_GROUPS || [])].map((g) => `<button data-g="${g}" class="${tf === g ? "on" : ""}">${g}</button>`).join("")}</div><button class="btn sm" id="shuffle">🎲 Shuffle</button></div></div>
         <label class="switch" style="margin-top:14px">New theme every morning (from your ★ favourites, or all themes if none)<input type="checkbox" id="daily" ${s.themeDaily ? "checked" : ""}></label>
         ${(tf === "All" ? A.THEME_GROUPS || ["All"] : [tf]).map((g) => { const keys = Object.keys(T).filter((k) => (g === "★" ? favs.includes(k) : g === "All" || (T[k].group || "Dark") === g)); return keys.length ? `<div class="kicker" style="margin:20px 0 10px">${esc(g === "★" ? "Favourites" : g)}</div><div class="themes">${keys.map((k) => { const t = T[k]; return `<button class="theme ${cur === k ? "on" : ""}" data-theme="${k}"><div class="pv" style="background:${t.grad.includes("gradient") ? t.grad : t.bg}"><span class="fav ${favs.includes(k) ? "on" : ""}" data-fav="${k}" title="Favourite">★</span><i style="width:70%;background:${t.acc}"></i><i style="width:45%;background:${t.acc2}"></i><i style="width:30%;background:${t.ink};opacity:.5"></i></div><div class="nm">${esc(t.name)}<small>${esc(t.desc)}</small></div></button>`; }).join("")}</div>` : g === "★" ? `<p class="mut">Tap the ★ on any theme to add it here.</p>` : ""; }).join("")}</div>
       <div class="grid g3 mt">
         <div class="card"><h3>Colour & type</h3>
-          <div class="field"><span>Accent</span><div class="row"><input type="color" id="acc" value="${s.accent || T[cur].acc}"><input type="color" id="acc2" value="${s.accent2 || T[cur].acc2}"><button class="btn sm ghost" id="accReset">Theme default</button></div></div>
+          <div class="field"><span>Accent</span><div class="row"><input type="color" id="acc" value="${s.accent || A.theme().acc}"><input type="color" id="acc2" value="${s.accent2 || A.theme().acc2}"><button class="btn sm ghost" id="accReset">Theme default</button></div></div>
           <div class="field"><span>Font pairing</span><select id="font"><option value="">Theme default</option>${Object.entries(A.FONTS).map(([k, f]) => `<option value="${k}" ${s.font === k ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></div>
           <div class="field"><span>Corner radius · ${s.radius}px</span><input type="range" id="radius" min="4" max="30" value="${s.radius}"></div>
           <div class="field"><span>Glass blur · ${s.blur}px</span><input type="range" id="blur" min="0" max="40" value="${s.blur}"></div>
@@ -707,7 +707,7 @@
           <label class="switch">Animations<input type="checkbox" id="motion" ${s.motion ? "checked" : ""}></label>
           <label class="switch">Compact sidebar<input type="checkbox" id="compactNav" ${s.compactNav ? "checked" : ""}></label></div>
         <div class="card"><h3>Background</h3>
-          <div class="seg" id="bgs">${[["aurora", "Aurora (animated)"], ["mesh", "Mesh (still)"], ["solid", "Solid"], ["image", "Image"]].map(([k, l]) => `<button data-bg="${k}" class="${s.bgStyle === k ? "on" : ""}">${l}</button>`).join("")}</div>
+          <div class="seg" id="bgs">${[["live", "Living (Studio)"], ["aurora", "Aurora (animated)"], ["mesh", "Mesh (still)"], ["solid", "Solid"], ["image", "Image"]].map(([k, l]) => `<button data-bg="${k}" class="${s.bgStyle === k ? "on" : ""}">${l}</button>`).join("")}</div>
           <div class="field" style="margin-top:14px"><span>Image URL</span><input type="url" id="bgUrl" placeholder="https://…" value="${s.bgImage && !s.bgImage.startsWith("data:") ? esc(s.bgImage) : ""}"></div>
           <div class="field"><span>…or upload a photo</span><input type="file" id="bgFile" accept="image/*"></div>
           <div class="field"><span>Image dim · ${Math.round(s.bgDim * 100)}%</span><input type="range" id="bgDim" min="0" max="95" value="${Math.round(s.bgDim * 100)}"></div>
@@ -730,10 +730,10 @@
     const upd = (k, v, rerender) => { s[k] = v; A.save(); A.applyTheme(); if (rerender) A.route(); };
     $$("[data-theme]", main).forEach((b) => (b.onclick = (e) => {
       if (e.target.closest("[data-fav]")) { const k = e.target.closest("[data-fav]").dataset.fav; s.themePool = favs.includes(k) ? favs.filter((x) => x !== k) : [...favs, k]; A.save(); A.applyTheme(); return A.route(); }
-      s.accent = ""; s.accent2 = ""; s.themeDaily = false; upd("theme", b.dataset.theme, true);
+      s.accent = ""; s.accent2 = ""; s.custom = null; s.themeDaily = false; upd("theme", b.dataset.theme, true);
     }));
     $$("[data-g]", main).forEach((b) => (b.onclick = () => { A.store.set("tfilter", b.dataset.g); A.route(); }));
-    $("#shuffle", main).onclick = () => { const ks = Object.keys(T).filter((k) => k !== cur); s.accent = ""; s.accent2 = ""; s.themeDaily = false; upd("theme", ks[Math.floor(Math.random() * ks.length)], true); };
+    $("#shuffle", main).onclick = () => { const ks = Object.keys(T).filter((k) => k !== cur); s.accent = ""; s.accent2 = ""; s.custom = null; s.themeDaily = false; upd("theme", ks[Math.floor(Math.random() * ks.length)], true); };
     $("#daily", main).onchange = (e) => upd("themeDaily", e.target.checked, true);
     $("#acc", main).oninput = (e) => upd("accent", e.target.value); $("#acc2", main).oninput = (e) => upd("accent2", e.target.value);
     $("#accReset", main).onclick = () => { s.accent = ""; upd("accent2", "", true); };
@@ -753,8 +753,9 @@
     $("#syncNow", main).onclick = (e) => A.triggerSync(e.currentTarget);
     $("#exp", main).onclick = () => { const data = { settings: s, content: content(), local: Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("tos.")).map((k) => [k, localStorage.getItem(k)])) }; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = "ar15nq-settings.json"; a.click(); };
     $("#imp", main).onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { const d = JSON.parse(t); Object.assign(s, d.settings || {}); Object.entries(d.local || {}).forEach(([k, v]) => localStorage.setItem(k, v)); A.save(); if (d.content) saveContent(d.content); A.applyTheme(); A.route(); A.toast("Imported"); }); };
-    $("#rst", main).onclick = () => { const keep = { name: s.name, extraQuotes: s.extraQuotes, beThreshold: s.beThreshold, startBalance: s.startBalance, localTz: s.localTz }; Object.assign(s, A.DEFAULTS, keep); A.save(); A.applyTheme(); A.route(); };
+    $("#rst", main).onclick = () => { const keep = { name: s.name, extraQuotes: s.extraQuotes, beThreshold: s.beThreshold, startBalance: s.startBalance, localTz: s.localTz, myLooks: s.myLooks, widgets: s.widgets, hidden: s.hidden, wsize: s.wsize }; Object.assign(s, A.DEFAULTS, keep); A.save(); A.applyTheme(); A.route(); };
     phoneCard($("#phoneCard", main));
+    $("#openStudio", main).onclick = () => A.NQ.openStudio();
   };
   const BG_PRESETS = [
     { n: "Violet nebula", css: "radial-gradient(circle at 30% 30%, #7c3aed, #1e1b4b 60%, #000)", stops: ["#7c3aed", "#1e1b4b", "#050310"] },
@@ -770,5 +771,5 @@
     const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000'><defs><radialGradient id='a' cx='25%' cy='25%' r='80%'><stop offset='0' stop-color='${p.stops[0]}'/><stop offset='.55' stop-color='${p.stops[1]}'/><stop offset='1' stop-color='${p.stops[2]}'/></radialGradient><radialGradient id='b' cx='85%' cy='80%' r='50%'><stop offset='0' stop-color='${p.stops[0]}' stop-opacity='.55'/><stop offset='1' stop-color='${p.stops[0]}' stop-opacity='0'/></radialGradient></defs><rect width='100%' height='100%' fill='url(%23a)'/><rect width='100%' height='100%' fill='url(%23b)'/></svg>`;
     return "data:image/svg+xml," + svg.replace(/#/g, "%23").replace(/%23a\)/, "%23a)");
   }
-  A.tile = tile; A.autoReview = autoReview; A.reviewFor = reviewFor; A.quotes = quotes;
+  A.tile = tile; A.autoReview = autoReview; A.reviewFor = reviewFor; A.quotes = quotes; A.newsFor = newsFor; A.content = content;
 })();

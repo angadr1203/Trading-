@@ -1,0 +1,5 @@
+{
+  "name": "ar15.nq", "short_name": "ar15.nq", "start_url": "/", "display": "standalone",
+  "background_color": "#0b0910", "theme_color": "#0b0910",
+  "icons": [{ "src": "/icon.png", "sizes": "any", "type": "image/png", "purpose": "any maskable" }]
+}

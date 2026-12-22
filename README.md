@@ -9,6 +9,17 @@ launch/      auto-open Mon–Fri when the laptop is opened (macOS / Windows)
 lit-amd-90-day-protocol/   previous 90-day protocol tracker
 ```
 
+
+## Cycles, Learn, Simulator and Studio
+
+- **Cycles**: the current quarter of every cycle, yearly to nano, on the New York clock, plus the windows where 90-minute and micro are both in Q2 or both in Q3 (and when nano joins). It shows quarters only; the phase is read on the chart. Drag a dot on the clock to look ahead.
+- **Learn**: one lesson a day on AMD, LIT, PO3 and some Quarterly Theory, spaced review, a searchable library and a PO3 trainer on generated prices.
+- **Risk Simulator**: what position size does to an account, drawn from the traded days in the journal.
+- **Studio** (slider icon, top right): complete looks, colour pad, living backdrops, fonts, surfaces, motion, layout, undo and look codes. Looks are saved per device; a look code copies one to another device.
+- **Today**: press the arrange icon to move, resize or hide widgets. Cmd+K searches pages, looks, lessons, notes and journal days.
+
+Files: `dashboard/lessons.js`, `cycles.js`, `studio.js`, `studio.css`. Market holidays in `cycles.js` run to Good Friday 2027.
+
 ## Tabs
 
 | Tab | What it shows |

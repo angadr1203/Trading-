@@ -32,6 +32,15 @@
     left: I('<path d="M15 18l-6-6 6-6"/>'), right: I('<path d="M9 18l6-6-6-6"/>'),
     download: I('<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>'),
     plus: I('<path d="M12 5v14M5 12h14"/>'),
+    cycles: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
+    learn: I('<path d="M3 5.5C6 4 9 4 12 6c3-2 6-2 9-.5V19c-3-1.5-6-1.5-9 .5-3-2-6-2-9-.5zM12 6v13.5"/>'),
+    sim: I('<path d="M3 20c3 0 5-14 9-14s6 14 9 14"/><path d="M12 6v14"/>'),
+    more: I('<path d="M5 12h.01M12 12h.01M19 12h.01"/>'),
+    search: I('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
+    stage: I('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="3"/>'),
+    arrange: I('<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z"/>'),
+    studio: I('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+    grip: I('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>'),
     flame: I('<path d="M12 2s5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 1-3.5S9 11 11 11c0-4 1-9 1-9z"/>'),
   };
 
@@ -61,9 +70,11 @@
 
   // ------------------------------------------------------------------ settings
   const DEFAULTS = {
-    theme: "obsidian", font: "", accent: "", accent2: "", bgStyle: "aurora", bgImage: "", bgDim: 0.55, radius: 18, blur: 18,
+    theme: "obsidian", font: "", accent: "", accent2: "", bgStyle: "live", bgImage: "", bgDim: 0.55, radius: 18, blur: 18,
     glass: true, motion: true, compactNav: false, privacy: false, weekends: false,
     name: "", beThreshold: 50, startBalance: 25000, localTz: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Edmonton",
+    fHead: "", fBody: "", fNum: "", fx: {}, surf: "glass", space: "normal", panel: 84, glow: 45, scale: 100, custom: null,
+    widgets: [], hidden: [], wsize: {}, myLooks: [],
     showTimeline: true, extraQuotes: [], currencies: ["USD"], impacts: ["High", "Medium"],
   };
   const LS = "tradingos.v1";
@@ -80,14 +91,19 @@
     const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
     return pool[(day * 7919) % pool.length] || S.theme;
   }
+  // black or white text on the accent, whichever reads better (white wins ties so purple keeps white)
+  const inkOn = (hex) => { const v = (hex || "").match(/^#([0-9a-f]{6})$/i); if (!v) return "#fff"; const l = [0, 2, 4].map((i) => { const c = parseInt(v[1].slice(i, i + 2), 16) / 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }), L = .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; return 1.05 / (L + .05) >= 3.4 ? "#ffffff" : "#0b0a10"; };
+  // the active theme, with a palette made in the Studio laid over it
+  const theme = () => Object.assign({}, THEMES[themeKey()] || THEMES.obsidian, S.custom || {});
+  const hooks = { theme: [], route: [] };
   function applyTheme() {
-    const t = THEMES[themeKey()] || THEMES.obsidian;
+    const t = theme();
     const r = document.documentElement.style;
     const acc = S.accent || t.acc, acc2 = S.accent2 || t.acc2;
     const light = !!t.light;
     const set = (k, v) => r.setProperty(k, v);
     set("--bg", t.bg); set("--bg2", t.bg2); set("--acc", acc); set("--acc2", acc2); set("--glow3", t.glow3);
-    set("--ink", t.ink); set("--mut", t.mut); set("--dim", t.dim); set("--acc-ink", t.accInk || "#fff");
+    set("--ink", t.ink); set("--mut", t.mut); set("--dim", t.dim); set("--acc-ink", inkOn(S.accent || t.acc));
     set("--surface", light ? "rgba(255,255,255,.62)" : `color-mix(in srgb, ${t.bg2} 72%, transparent)`);
     set("--surface2", light ? "rgba(255,255,255,.8)" : `color-mix(in srgb, ${t.bg2} 60%, #ffffff 4%)`);
     set("--line", light ? "rgba(15,23,42,.08)" : "rgba(255,255,255,.07)");
@@ -99,8 +115,10 @@
     set("--bg-image", S.bgStyle === "image" && S.bgImage ? `url("${S.bgImage.replace(/"/g, "%22")}")` : "none");
     document.documentElement.style.colorScheme = light ? "light" : "dark";
     const f = FONTS[S.font || t.font] || FONTS.grotesk;
-    set("--font-display", f.display); set("--font-body", f.body);
-    $("#fontlink").href = `https://fonts.googleapis.com/css2?${f.css}&family=JetBrains+Mono:wght@500;600;700&display=swap`;
+    const xf = (k, d) => (App.XFONTS?.[k] ? App.XFONTS[k][0] : d);
+    set("--font-display", xf(S.fHead, f.display)); set("--font-body", xf(S.fBody, f.body)); set("--font-num", xf(S.fNum, '"JetBrains Mono", ui-monospace, monospace'));
+    const href = `https://fonts.googleapis.com/css2?${f.css}&family=JetBrains+Mono:wght@500;600;700&display=swap`;
+    if ($("#fontlink").getAttribute("href") !== href) $("#fontlink").href = href;
     document.body.dataset.bgstyle = S.bgStyle;
     document.body.classList.toggle("flat", !S.glass);
     document.body.classList.toggle("no-motion", !S.motion);
@@ -108,6 +126,7 @@
     document.body.classList.toggle("privacy", !!S.privacy);
     const meta = document.querySelector('meta[name="theme-color"]') || document.head.appendChild(Object.assign(document.createElement("meta"), { name: "theme-color" }));
     meta.content = t.bg;
+    hooks.theme.forEach((fn) => fn(t));
   }
 
   // ------------------------------------------------------------------ data model
@@ -375,13 +394,15 @@
 
   // ------------------------------------------------------------------ nav + router
   const NAV = [
-    ["home", "Today"], ["calendar", "Calendar"], ["review", "Daily Review"], ["analytics", "Analytics"], null,
-    ["playbook", "Playbook"], ["lit", "LIT Lab"], ["mindset", "Mindset"], ["news", "Economics"], null,
+    ["home", "Today"], ["cycles", "Cycles"], ["calendar", "Calendar"], ["review", "Daily Review"], ["analytics", "Analytics"], ["sim", "Risk Simulator"], null,
+    ["playbook", "Playbook"], ["lit", "LIT Lab"], ["learn", "Learn"], ["mindset", "Mindset"], ["news", "Economics"], null,
     ["card", "P&L Card"], ["settings", "Themes & Settings"],
   ];
+  const TABBAR = { home: "Today", cycles: "Cycles", calendar: "Calendar", learn: "Learn" }; // phone tab bar; everything else is under More
   function buildNav() {
     const nav = $("#nav");
-    nav.insertAdjacentHTML("beforeend", NAV.map((n) => (n ? `<a class="nav" href="#${n[0]}" data-v="${n[0]}" title="${n[1]}">${ICONS[n[0]]}<span class="lbl">${n[1]}</span></a>` : `<div class="sep"></div>`)).join("") + `<div class="foot" id="navFoot"></div>`);
+    nav.insertAdjacentHTML("beforeend", NAV.map((n) => (n ? `<a class="nav${TABBAR[n[0]] ? " tab" : ""}" href="#${n[0]}" data-v="${n[0]}" title="${n[1]}">${ICONS[n[0]]}<span class="lbl">${n[1]}</span></a>` : `<div class="sep"></div>`)).join("") + `<button class="nav tab more" id="navMore" type="button">${ICONS.more}<span class="lbl">More</span></button><div class="foot" id="navFoot"></div>`);
+    $("#navMore").onclick = () => App.NQ.palette(true);
     updateFoot();
   }
   function updateFoot() {
@@ -394,10 +415,12 @@
     const [v, ...rest] = (location.hash.slice(1) || "home").split("/");
     const view = VIEWS[v] ? v : "home";
     $$("nav.side a.nav").forEach((a) => a.classList.toggle("on", a.dataset.v === view));
+    $("#navMore").classList.toggle("on", !TABBAR[view]);
     const main = $("#main");
     main.innerHTML = "";
     main.className = "view";
     VIEWS[view](main, rest);
+    hooks.route.forEach((fn) => fn(view, main));
     $$(".card", main).forEach((c, i) => c.style.setProperty("--i", Math.min(i, 12)));
     wireContent(main);
     window.scrollTo(0, 0);
@@ -422,7 +445,7 @@
 
   function topbar(title, sub, extra = "") {
     return `<div class="topbar"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ""}</div><div class="grow"></div>${extra}
-      <span class="pill" id="clk"></span>
+      <span class="pill" id="clk"></span><span class="st-tools" id="stTools"></span>
       <button class="btn sm ghost" id="privBtn" title="Hide amounts">${ICONS.eye}</button>
       <button class="btn sm" id="syncBtn" title="Sync Notion">${ICONS.sync}<span>Sync</span></button></div>`;
   }
@@ -443,7 +466,7 @@
   window.App = {
     $, $$, esc, pad, iso, parseISO, addDays, MONTHS, DOW, ICONS, THEMES, FONTS, DEFAULTS,
     get S() { return S; }, set S(v) { S = v; }, save, store, applyTheme,
-    RAW, CAL, REV, NEWS, themeKey, get J() { return J; }, buildJournal, byDate, stats, classify, RES_LABEL, RES_CHIP, parsePnl, textOf, imagesOf,
+    RAW, CAL, REV, NEWS, themeKey, theme, hooks, NAV, get J() { return J; }, buildJournal, byDate, stats, classify, RES_LABEL, RES_CHIP, parsePnl, textOf, imagesOf,
     money, moneyTxt, cls, pct, fmtDate, tzParts, etNow, fmtTime,
     areaChart, sparkline, barChart, donut, ring, bindTips,
     renderBlocks, wireContent, openLightbox, openDrawer, closeDrawer, toast,

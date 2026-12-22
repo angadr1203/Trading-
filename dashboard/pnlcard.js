@@ -50,7 +50,7 @@
     const [from, to, label] = range();
     const list = A.J.filter((e) => e.date >= from && e.date <= to);
     const s = A.stats(list);
-    const t = A.THEMES[A.S.theme] || {};
+    const t = A.theme();
     const back = BACKS[C.back] || BACKS.theme;
     const light = C.back === "theme" ? !!t.light : !!back.light;
     const ink = light ? "#111318" : "#f5f3fa", mut = light ? "rgba(17,19,24,.55)" : "rgba(245,243,250,.6)";
