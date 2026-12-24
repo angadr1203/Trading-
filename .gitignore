@@ -4,3 +4,5 @@ sync/cache/
 .DS_Store
 dashboard/data/news-data.js
 dashboard/data/content.js
+dashboard/data/trades.js
+dashboard/media/uploads/

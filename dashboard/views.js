@@ -202,8 +202,9 @@
     const others = list.slice(1);
     A.openDrawer(`<header><div style="flex:1"><div class="kicker">${esc(fmtDate(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }))}</div>
       <h2 class="num ${e.pnl != null ? cls(e.pnl) : ""}" style="margin:6px 0 10px">${e.pnl != null ? money(e.pnl) : esc(e.title)}</h2>${propChips(e)}</div>
-      <a class="btn sm" href="${esc(e.url)}" target="_blank" rel="noopener">${ICONS.ext}Notion</a><a class="btn sm" href="#review/${esc(date)}" data-close>Review</a><button class="x" data-close aria-label="Close">${ICONS.x}</button></header>
+      ${e.url ? `<a class="btn sm" href="${esc(e.url)}" target="_blank" rel="noopener">${ICONS.ext}Notion</a>` : ""}<a class="btn sm" href="#review/${esc(date)}" data-close>Review</a><button class="x" data-close aria-label="Close">${ICONS.x}</button></header>
       <div class="body">
+        ${A.dayTradesHTML ? A.dayTradesHTML(date) : ""}
         ${e.model ? `<div class="card" style="padding:14px 16px;margin-bottom:16px"><div class="kicker">Model</div><div style="margin-top:4px">${esc(e.model)}</div>${e.lesson ? `<div class="kicker mt" style="margin-top:12px">Lesson</div><div>${esc(e.lesson)}</div>` : ""}</div>` : ""}
         <details class="card" style="padding:16px;margin-bottom:18px" ${A.REV.reviews?.[e.id] ? "open" : ""}><summary style="cursor:pointer;font-weight:600">Daily review</summary><div style="margin-top:14px">${reviewHTML(e)}</div></details>
         ${e.outcome?.length ? `<div class="kicker">Daily outcome</div><div class="nc">${e.outcome.map((s) => `<img src="${esc(s)}" data-lb loading="lazy">`).join("")}</div>` : ""}

@@ -107,6 +107,34 @@ const server = http.createServer((req, res) => {
     getNews(url.searchParams.has("force")).then((d) => json(res, 200, d)).catch((e) => json(res, 502, { error: e.message }));
     return;
   }
+  // imported trades (CSV) are kept in data/trades.js so the Mac and the phone see the same journal
+  if (url.pathname === "/api/trades" && req.method === "POST") {
+    const chunks = []; let size = 0;
+    req.on("data", (c) => { size += c.length; if (size > 40e6) req.destroy(); else chunks.push(c); });
+    req.on("end", () => {
+      try {
+        const obj = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        if (!obj || !Array.isArray(obj.trades)) throw new Error("no trades");
+        const f = path.join(DASH, "data", "trades.js");
+        fs.writeFileSync(f + ".tmp", `window.TJ_TRADES = ${JSON.stringify(obj)};\n`); fs.renameSync(f + ".tmp", f);
+        json(res, 200, { ok: true, trades: obj.trades.length });
+      } catch (e) { json(res, 400, { error: e.message }); }
+    });
+    return;
+  }
+  // trade screenshots: saved under media/uploads, named by their content hash
+  if (url.pathname === "/api/upload" && req.method === "POST") {
+    const ext = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif" }[(req.headers["content-type"] || "").split(";")[0]];
+    if (!ext) return json(res, 415, { error: "png, jpg, webp or gif only" });
+    const chunks = []; let size = 0;
+    req.on("data", (c) => { size += c.length; if (size > 15e6) req.destroy(); else chunks.push(c); });
+    req.on("end", () => {
+      const buf = Buffer.concat(chunks), name = crypto.createHash("sha1").update(buf).digest("hex").slice(0, 20) + ext, dir = path.join(DASH, "media", "uploads");
+      fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), buf);
+      json(res, 200, { url: "media/uploads/" + name });
+    });
+    return;
+  }
   if (url.pathname === "/api/content" && req.method === "POST") {
     let body = "";
     req.on("data", (c) => { body += c; if (body.length > 4e6) req.destroy(); });
