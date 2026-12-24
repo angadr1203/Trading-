@@ -134,3 +134,26 @@ body:not([data-motion=off]) .lv-dot{filter:drop-shadow(0 0 5px color-mix(in srgb
   .studio-on nav.side{display:none}.topbar .grow{display:none}.st-tools{position:absolute;right:0;top:0}
   .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:85}
 }
+
+/* ============ Studio as a full page ============ */
+.st-pagegrid{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:var(--gap);align-items:start}
+#studio.st-page{position:relative;inset:auto;z-index:auto;width:auto;height:auto;display:flex;flex-direction:column;border:1px solid var(--line2);border-radius:var(--radius);background:color-mix(in srgb,var(--bg2) 94%,transparent);box-shadow:var(--shadow);overflow:visible}
+#studio.st-page .st-grab{display:none}
+#studio.st-page .st-head{padding:16px 18px 10px}
+#studio.st-page .st-tabs{position:sticky;top:0;z-index:4;flex-wrap:wrap;overflow:visible;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg2) 96%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#studio.st-page .st-tabs button{min-height:38px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--mut)}
+#studio.st-page .st-tabs button.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+#studio.st-page .st-body{overflow:visible;flex:none;padding:16px 18px 24px}
+.st-prev{position:sticky;top:16px}
+@media(max-width:1100px){.st-pagegrid{grid-template-columns:minmax(0,1fr)}.st-prev{position:static}}
+@media(max-width:900px){#studio.st-page{border-radius:var(--radius)}#studio.st-page .st-head{padding:12px 14px 6px}#studio.st-page .st-body{padding:12px 14px 20px}}
+.st-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:420px){.st-cols{grid-template-columns:minmax(0,1fr)}}
+.st-col{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);cursor:pointer;min-height:54px}
+.st-col input[type=color]{width:40px;height:40px;border:0;padding:0;background:none;border-radius:10px;flex:none;cursor:pointer}
+.st-col span{display:flex;flex-direction:column;font-weight:600;font-size:14px;line-height:1.3}.st-col small{font:500 11px var(--font-num);color:var(--mut)}
+.st-promo-i{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}.st-promo-i svg{width:28px;height:28px}
+/* Studio controls that reach the whole page */
+h1,h2,h3,h4{font-weight:var(--hw,700);letter-spacing:calc(-.01em + var(--ht,0em))}
+main{max-width:var(--page-w,1560px)}
+.card{border-width:var(--bw,1px)!important}

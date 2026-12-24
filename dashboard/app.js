@@ -76,6 +76,7 @@
     fHead: "", fBody: "", fNum: "", fx: {}, surf: "glass", space: "normal", panel: 84, glow: 45, scale: 100, custom: null,
     widgets: [], hidden: [], wsize: {}, myLooks: [],
     showTimeline: true, extraQuotes: [], currencies: ["USD"], impacts: ["High", "Medium"],
+    lines: 50, bw: 1, shadowK: 50, hWeight: 700, hTrack: 0, width: "normal", lookDaily: false, lookDay: "",
   };
   const LS = "tradingos.v1";
   let S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(LS) || "{}"));
@@ -86,7 +87,7 @@
   };
 
   function themeKey() {
-    if (!S.themeDaily) return S.theme;
+    if (!S.themeDaily || S.studioV) return S.theme;
     const pool = (S.themePool && S.themePool.length ? S.themePool : Object.keys(THEMES)).filter((k) => THEMES[k]);
     const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
     return pool[(day * 7919) % pool.length] || S.theme;
@@ -106,10 +107,16 @@
     set("--ink", t.ink); set("--mut", t.mut); set("--dim", t.dim); set("--acc-ink", inkOn(S.accent || t.acc));
     set("--surface", light ? "rgba(255,255,255,.62)" : `color-mix(in srgb, ${t.bg2} 72%, transparent)`);
     set("--surface2", light ? "rgba(255,255,255,.8)" : `color-mix(in srgb, ${t.bg2} 60%, #ffffff 4%)`);
-    set("--line", light ? "rgba(15,23,42,.08)" : "rgba(255,255,255,.07)");
-    set("--line2", light ? "rgba(15,23,42,.14)" : "rgba(255,255,255,.13)");
-    set("--win", light ? "#059669" : "#3ddc97"); set("--loss", light ? "#dc2626" : "#ff5a6e");
-    set("--shadow", light ? "0 10px 30px rgba(15,23,42,.08)" : "0 10px 40px rgba(0,0,0,.35)");
+    const lk = (S.lines ?? 50) / 50; // Studio: line strength, 50 = default
+    set("--line", light ? `rgba(15,23,42,${(.08 * lk).toFixed(3)})` : `rgba(255,255,255,${(.07 * lk).toFixed(3)})`);
+    set("--line2", light ? `rgba(15,23,42,${(.14 * lk).toFixed(3)})` : `rgba(255,255,255,${(.13 * lk).toFixed(3)})`);
+    if (t.line) { set("--line", `color-mix(in srgb, ${t.line} ${Math.round(28 * lk)}%, transparent)`); set("--line2", `color-mix(in srgb, ${t.line} ${Math.round(48 * lk)}%, transparent)`); }
+    set("--hw", S.hWeight || 700); set("--ht", (S.hTrack ?? 0) / 100 + "em"); set("--bw", (S.bw ?? 1) + "px");
+    set("--page-w", { narrow: "1180px", wide: "1900px", full: "100%" }[S.width] || "1560px");
+    set("--win", t.win || (light ? "#059669" : "#3ddc97")); set("--loss", t.loss || (light ? "#dc2626" : "#ff5a6e"));
+    set("--be", t.be || "#a7a3b6"); set("--warn", t.warn || "#ffb547"); set("--info", t.info || "#5cc8ff");
+    const sk = (S.shadowK ?? 50) / 50;
+    set("--shadow", light ? `0 ${10 * sk}px ${30 * sk}px rgba(15,23,42,${(.08 * sk).toFixed(3)})` : `0 ${10 * sk}px ${40 * sk}px rgba(0,0,0,${Math.min(.8, .35 * sk).toFixed(3)})`);
     set("--bg-grad", t.grad); set("--radius", S.radius + "px"); set("--radius-sm", Math.max(6, S.radius - 6) + "px");
     set("--blur", (S.glass ? S.blur : 0) + "px"); set("--bg-dim", S.bgDim);
     set("--bg-image", S.bgStyle === "image" && S.bgImage ? `url("${S.bgImage.replace(/"/g, "%22")}")` : "none");
@@ -396,7 +403,7 @@
   const NAV = [
     ["home", "Today"], ["cycles", "Cycles"], ["calendar", "Calendar"], ["review", "Daily Review"], ["analytics", "Analytics"], ["sim", "Risk Simulator"], null,
     ["playbook", "Playbook"], ["lit", "LIT Lab"], ["learn", "Learn"], ["mindset", "Mindset"], ["news", "Economics"], null,
-    ["card", "P&L Card"], ["settings", "Themes & Settings"],
+    ["card", "P&L Card"], ["studio", "Studio"], ["settings", "Settings"],
   ];
   const TABBAR = { home: "Today", cycles: "Cycles", calendar: "Calendar", learn: "Learn" }; // phone tab bar; everything else is under More
   function buildNav() {

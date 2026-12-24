@@ -690,28 +690,9 @@
   }
   A.VIEWS.settings = (main) => {
     const s = S();
-    const T = A.THEMES;
-    const tf = A.store.get("tfilter", "All"), favs = s.themePool || [], cur = A.themeKey();
-    main.innerHTML = A.topbar("Themes & Settings", "Make it yours. Everything saves instantly on this device.") + `<div class="card glow" style="margin-bottom:var(--gap)"><div class="between" style="flex-wrap:wrap"><div><h3 style="margin:0 0 4px">Studio</h3><span class="mut">Complete looks, a colour pad, living backdrops, 20 fonts, surfaces, motion and layout, with undo.</span></div><button class="btn primary" id="openStudio">${ICONS.studio}Open Studio</button></div></div><div id="phoneCard"></div>` +
-      `<div class="card"><div class="between" style="flex-wrap:wrap;gap:10px"><h3 style="margin:0">Theme <span class="mut" style="font-weight:400;font-size:13px">${Object.keys(T).length} themes · ★ = favourite</span></h3>
-        <div class="row" style="flex-wrap:wrap"><div class="seg" id="tgf">${["All", "★", ...(A.THEME_GROUPS || [])].map((g) => `<button data-g="${g}" class="${tf === g ? "on" : ""}">${g}</button>`).join("")}</div><button class="btn sm" id="shuffle">🎲 Shuffle</button></div></div>
-        <label class="switch" style="margin-top:14px">New theme every morning (from your ★ favourites, or all themes if none)<input type="checkbox" id="daily" ${s.themeDaily ? "checked" : ""}></label>
-        ${(tf === "All" ? A.THEME_GROUPS || ["All"] : [tf]).map((g) => { const keys = Object.keys(T).filter((k) => (g === "★" ? favs.includes(k) : g === "All" || (T[k].group || "Dark") === g)); return keys.length ? `<div class="kicker" style="margin:20px 0 10px">${esc(g === "★" ? "Favourites" : g)}</div><div class="themes">${keys.map((k) => { const t = T[k]; return `<button class="theme ${cur === k ? "on" : ""}" data-theme="${k}"><div class="pv" style="background:${t.grad.includes("gradient") ? t.grad : t.bg}"><span class="fav ${favs.includes(k) ? "on" : ""}" data-fav="${k}" title="Favourite">★</span><i style="width:70%;background:${t.acc}"></i><i style="width:45%;background:${t.acc2}"></i><i style="width:30%;background:${t.ink};opacity:.5"></i></div><div class="nm">${esc(t.name)}<small>${esc(t.desc)}</small></div></button>`; }).join("")}</div>` : g === "★" ? `<p class="mut">Tap the ★ on any theme to add it here.</p>` : ""; }).join("")}</div>
-      <div class="grid g3 mt">
-        <div class="card"><h3>Colour & type</h3>
-          <div class="field"><span>Accent</span><div class="row"><input type="color" id="acc" value="${s.accent || A.theme().acc}"><input type="color" id="acc2" value="${s.accent2 || A.theme().acc2}"><button class="btn sm ghost" id="accReset">Theme default</button></div></div>
-          <div class="field"><span>Font pairing</span><select id="font"><option value="">Theme default</option>${Object.entries(A.FONTS).map(([k, f]) => `<option value="${k}" ${s.font === k ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></div>
-          <div class="field"><span>Corner radius · ${s.radius}px</span><input type="range" id="radius" min="4" max="30" value="${s.radius}"></div>
-          <div class="field"><span>Glass blur · ${s.blur}px</span><input type="range" id="blur" min="0" max="40" value="${s.blur}"></div>
-          <label class="switch">Frosted glass cards<input type="checkbox" id="glass" ${s.glass ? "checked" : ""}></label>
-          <label class="switch">Animations<input type="checkbox" id="motion" ${s.motion ? "checked" : ""}></label>
-          <label class="switch">Compact sidebar<input type="checkbox" id="compactNav" ${s.compactNav ? "checked" : ""}></label></div>
-        <div class="card"><h3>Background</h3>
-          <div class="seg" id="bgs">${[["live", "Living (Studio)"], ["aurora", "Aurora (animated)"], ["mesh", "Mesh (still)"], ["solid", "Solid"], ["image", "Image"]].map(([k, l]) => `<button data-bg="${k}" class="${s.bgStyle === k ? "on" : ""}">${l}</button>`).join("")}</div>
-          <div class="field" style="margin-top:14px"><span>Image URL</span><input type="url" id="bgUrl" placeholder="https://…" value="${s.bgImage && !s.bgImage.startsWith("data:") ? esc(s.bgImage) : ""}"></div>
-          <div class="field"><span>…or upload a photo</span><input type="file" id="bgFile" accept="image/*"></div>
-          <div class="field"><span>Image dim · ${Math.round(s.bgDim * 100)}%</span><input type="range" id="bgDim" min="0" max="95" value="${Math.round(s.bgDim * 100)}"></div>
-          <div class="kicker" style="margin-top:6px">Inspiration presets</div><div class="swatches" style="margin-top:8px">${BG_PRESETS.map((p, i) => `<button class="swatch" data-bgp="${i}" title="${esc(p.n)}" style="background:${p.css}"></button>`).join("")}</div></div>
+    main.innerHTML = A.topbar("Settings", "Your details, data and backups. Colours, fonts and backdrops live in the Studio.") +
+      `<a class="card glow st-promo" href="#studio" style="display:flex;align-items:center;gap:16px;margin-bottom:var(--gap);text-decoration:none;color:inherit"><span class="st-promo-i">${ICONS.studio}</span><span style="flex:1"><b style="font:700 18px var(--font-display)">Open the Studio</b><br><span class="mut">Looks, colour pad, fine-tune every colour, living backdrops, fonts, surfaces, motion and layout.</span></span><span class="btn primary">Open →</span></a><div id="phoneCard"></div>` +
+      `<div class="grid g2">
         <div class="card"><h3>Trading</h3>
           <div class="field"><span>Your name (greeting)</span><input type="text" id="name" value="${esc(s.name)}"></div>
           <div class="field"><span>Breakeven threshold ($)</span><input type="number" id="be" value="${s.beThreshold}"></div>
@@ -719,33 +700,14 @@
           <div class="field"><span>Local time zone</span><input type="text" id="tz" value="${esc(s.localTz)}"></div>
           <label class="switch">Show session map on Today<input type="checkbox" id="showTimeline" ${s.showTimeline ? "checked" : ""}></label>
           <label class="switch">Privacy mode (blur $)<input type="checkbox" id="privacy" ${s.privacy ? "checked" : ""}></label></div>
-      </div>
-      <div class="grid g2 mt">
         <div class="card"><h3>Data</h3><p class="mut" style="font-size:14px;margin-top:0">Notion: ${A.RAW.syncedAt ? "synced " + esc(new Date(A.RAW.syncedAt).toLocaleString()) : "snapshot only — run the sync (see README)"} · ${A.J.length} journal days · ${(A.RAW.notes || []).length} notes pages · ${Object.keys(A.REV.reviews || {}).length} coach reviews · ${(A.CAL.events || []).length} calendar events</p>
           <div class="row"><button class="btn sm" id="syncNow">${ICONS.sync}Sync now</button><a class="btn sm ghost" href="${esc(NOTION_DB())}" target="_blank" rel="noopener">${ICONS.ext}Trading Journal</a><a class="btn sm ghost" href="https://www.notion.so/4368ea2e3243815fae38e80bc75ba789" target="_blank" rel="noopener">${ICONS.ext}Dashboard HQ</a></div></div>
-        <div class="card"><h3>Backup</h3><p class="mut" style="font-size:14px;margin-top:0">Export your theme, checklist ticks and pledges, or move them to another browser.</p>
-          <div class="row"><button class="btn sm" id="exp">${ICONS.download}Export</button><label class="btn sm ghost">Import<input type="file" id="imp" accept="application/json" hidden></label><button class="btn sm ghost" id="rst">Reset look</button></div></div>
+        <div class="card"><h3>Backup</h3><p class="mut" style="font-size:14px;margin-top:0">Export your Studio look, settings, checklist ticks and pledges, or move them to another browser.</p>
+          <div class="row"><button class="btn sm" id="exp">${ICONS.download}Export</button><label class="btn sm ghost">Import<input type="file" id="imp" accept="application/json" hidden></label><button class="btn sm ghost" id="rst">Reset Studio look</button></div></div>
       </div>`;
     A.wireTopbar(main);
     const upd = (k, v, rerender) => { s[k] = v; A.save(); A.applyTheme(); if (rerender) A.route(); };
-    $$("[data-theme]", main).forEach((b) => (b.onclick = (e) => {
-      if (e.target.closest("[data-fav]")) { const k = e.target.closest("[data-fav]").dataset.fav; s.themePool = favs.includes(k) ? favs.filter((x) => x !== k) : [...favs, k]; A.save(); A.applyTheme(); return A.route(); }
-      s.accent = ""; s.accent2 = ""; s.custom = null; s.themeDaily = false; upd("theme", b.dataset.theme, true);
-    }));
-    $$("[data-g]", main).forEach((b) => (b.onclick = () => { A.store.set("tfilter", b.dataset.g); A.route(); }));
-    $("#shuffle", main).onclick = () => { const ks = Object.keys(T).filter((k) => k !== cur); s.accent = ""; s.accent2 = ""; s.custom = null; s.themeDaily = false; upd("theme", ks[Math.floor(Math.random() * ks.length)], true); };
-    $("#daily", main).onchange = (e) => upd("themeDaily", e.target.checked, true);
-    $("#acc", main).oninput = (e) => upd("accent", e.target.value); $("#acc2", main).oninput = (e) => upd("accent2", e.target.value);
-    $("#accReset", main).onclick = () => { s.accent = ""; upd("accent2", "", true); };
-    $("#font", main).onchange = (e) => upd("font", e.target.value);
-    $("#radius", main).oninput = (e) => { upd("radius", +e.target.value); e.target.previousElementSibling.textContent = `Corner radius · ${e.target.value}px`; };
-    $("#blur", main).oninput = (e) => { upd("blur", +e.target.value); e.target.previousElementSibling.textContent = `Glass blur · ${e.target.value}px`; };
-    ["glass", "motion", "compactNav", "showTimeline", "privacy"].forEach((k) => ($("#" + k, main).onchange = (e) => upd(k, e.target.checked)));
-    $$("[data-bg]", main).forEach((b) => (b.onclick = () => upd("bgStyle", b.dataset.bg, true)));
-    $("#bgUrl", main).onchange = (e) => { s.bgImage = e.target.value.trim(); upd("bgStyle", "image", true); };
-    $("#bgFile", main).onchange = (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { s.bgImage = r.result; upd("bgStyle", "image", true); } catch { A.toast("Image too large for browser storage — use a smaller one or a URL"); } }; r.readAsDataURL(f); };
-    $("#bgDim", main).oninput = (e) => { upd("bgDim", e.target.value / 100); e.target.previousElementSibling.textContent = `Image dim · ${e.target.value}%`; };
-    $$("[data-bgp]", main).forEach((b) => (b.onclick = () => { const p = BG_PRESETS[+b.dataset.bgp]; s.bgImage = svgBg(p); upd("bgStyle", "image", true); }));
+    ["showTimeline", "privacy"].forEach((k) => ($("#" + k, main).onchange = (e) => upd(k, e.target.checked)));
     $("#name", main).onchange = (e) => upd("name", e.target.value.trim());
     $("#be", main).onchange = (e) => { upd("beThreshold", +e.target.value || 0); A.buildJournal(); };
     $("#bal", main).onchange = (e) => upd("startBalance", +e.target.value || 0);
@@ -755,9 +717,8 @@
     $("#imp", main).onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { const d = JSON.parse(t); Object.assign(s, d.settings || {}); Object.entries(d.local || {}).forEach(([k, v]) => localStorage.setItem(k, v)); A.save(); if (d.content) saveContent(d.content); A.applyTheme(); A.route(); A.toast("Imported"); }); };
     $("#rst", main).onclick = () => { const keep = { name: s.name, extraQuotes: s.extraQuotes, beThreshold: s.beThreshold, startBalance: s.startBalance, localTz: s.localTz, myLooks: s.myLooks, widgets: s.widgets, hidden: s.hidden, wsize: s.wsize }; Object.assign(s, A.DEFAULTS, keep); A.save(); A.applyTheme(); A.route(); };
     phoneCard($("#phoneCard", main));
-    $("#openStudio", main).onclick = () => A.NQ.openStudio();
   };
-  const BG_PRESETS = [
+  const BG_PRESETS = A.BG_PRESETS = [
     { n: "Violet nebula", css: "radial-gradient(circle at 30% 30%, #7c3aed, #1e1b4b 60%, #000)", stops: ["#7c3aed", "#1e1b4b", "#050310"] },
     { n: "Gold dust", css: "radial-gradient(circle at 70% 20%, #b8860b, #1c1608 60%, #000)", stops: ["#b8860b", "#2a1f08", "#050403"] },
     { n: "Aurora borealis", css: "linear-gradient(160deg, #064e3b, #0f766e, #1e1b4b)", stops: ["#10b981", "#0f766e", "#0b1030"] },
@@ -767,6 +728,7 @@
     { n: "Sunset", css: "linear-gradient(180deg, #f97316, #db2777 45%, #1e1b4b)", stops: ["#fb923c", "#be185d", "#1e1b4b"] },
     { n: "Rose quartz", css: "linear-gradient(135deg, #fbcfe8, #c4b5fd, #a5f3fc)", stops: ["#fbcfe8", "#c4b5fd", "#a5f3fc"] },
   ];
+  A.svgBg = (p) => svgBg(p);
   function svgBg(p) {
     const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000'><defs><radialGradient id='a' cx='25%' cy='25%' r='80%'><stop offset='0' stop-color='${p.stops[0]}'/><stop offset='.55' stop-color='${p.stops[1]}'/><stop offset='1' stop-color='${p.stops[2]}'/></radialGradient><radialGradient id='b' cx='85%' cy='80%' r='50%'><stop offset='0' stop-color='${p.stops[0]}' stop-opacity='.55'/><stop offset='1' stop-color='${p.stops[0]}' stop-opacity='0'/></radialGradient></defs><rect width='100%' height='100%' fill='url(%23a)'/><rect width='100%' height='100%' fill='url(%23b)'/></svg>`;
     return "data:image/svg+xml," + svg.replace(/#/g, "%23").replace(/%23a\)/, "%23a)");
