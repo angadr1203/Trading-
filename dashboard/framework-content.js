@@ -17,7 +17,7 @@
     // key, component, single job, question, never
     ["qt", "Quarterly Theory", "TIME", "When should I be looking?", "Never an entry on its own"],
     ["amt", "AMT and volume profiles", "CONTEXT", "Where is value, and is price accepting or rejecting it?", "Never an entry signal"],
-    ["levels", "MNSR, 3:55 highs and lows, 9:30 FP, 10:00 FP", "KEY PRICE LEVELS", "Which exact prices matter?", "Never enough without a POI or a reaction"],
+    ["levels", "MNSR, 3:55 PM highs and lows, 9:30 FP, 10:00 FP", "KEY PRICE LEVELS", "Which exact prices matter?", "Never enough without a POI or a reaction"],
     ["structure", "Protected and unprotected structure", "DIRECTION & OBJECTIVES", "What am I leaving, and what am I going to?", "Never assumed: you must say why"],
     ["lit", "LITxAMD", "MARKET NARRATIVE", "Who was induced, and which way is the real move?", "Never forced onto a chart that doesn't show it"],
     ["ob", "Order blocks", "PRIMARY POIs", "Where do I want to do business?", "Never graded by counting confluences"],
@@ -46,7 +46,7 @@
       ["NOTE", "Your Dec 22 read: price was below previous RTH value and overnight value, went to the previous week's VAL, rejected it, and that rejection supported the long narrative.", "d22"],
       ["PROP", "Use: state where price sits against each profile, whether it is being accepted or rejected, and which edge it is likely to rotate to if the auction fails."] ] },
     { k: "levels", t: "Important levels", job: "KEY PRICE LEVELS", b: [
-      ["MINE", "Order of importance: 1. MNSR. 2. 3:55 highs and lows, with the 9:30 FP and 10:00 FP. 3. Key time opens."],
+      ["MINE", "Order of importance: 1. MNSR. 2. 3:55 PM highs and lows (previous session), with the 9:30 FP and 10:00 FP. 3. Key time opens."],
       ["MINE", "A level is used in two ways only: it lines up with an order block you already want, or price has reached it and reacted, which is the market-order model."],
       ["PROP", "Key opens (daily, weekly, monthly, yearly, 8pm, 10pm, midnight, 8:30, 9:30, 10:00) tell you which side of a session's starting price you are on. Buying below and selling above an open that agrees with your narrative is a better location than the reverse. They can carry a limit only when aligned with a POI."],
       ["NOTE", "9:30 FP and 10:00 FP are the first presented fair value gaps of those opens. Your journal uses a close above or below them as a bias read, and the wick and its midpoint (C.E.) as levels.", "d22"],
@@ -100,8 +100,8 @@
       ["PROP", "If you placed a limit and then decide to wait for confirmation, cancel the limit and record it as Model B. Never mix the two in one trade."] ] },
   ];
 
-  const MODEL_A = { name: "Model A · Limit", tag: "Anticipate", sub: "The block is qualified before price arrives. The order waits so I don't have to chase.", steps: ["Quarterly Theory timing", "AMT and volume profile context", "MNSR levels", "3:55 highs and lows", "9:30 FP and 10:00 FP", "LITxAMD narrative", "Protected and unprotected structure", "Liquidity objective", "Meaningful higher-timeframe order block", "OTE", "SMT or SSMT where relevant", "RBOS in the structure that built the block", "Limit order at the qualified POI"] };
-  const MODEL_B = { name: "Model B · Discretionary market", tag: "Observe", sub: "The level comes first. Price arrives, I watch what it does, and I act on what happened.", steps: ["Establish the narrative", "Identify the level: MNSR first, then 3:55, 9:30 FP, 10:00 FP, qualified order blocks", "Let price reach the level", "Observe the reaction", "Look for SMT or SSMT", "Look for RBOS", "Evaluate everything together", "Check invalidation and R:R", "Market order"] };
+  const MODEL_A = { name: "Model A · Limit", tag: "Anticipate", sub: "The block is qualified before price arrives. The order waits so I don't have to chase.", steps: ["Quarterly Theory timing", "AMT and volume profile context", "MNSR levels", "3:55 PM highs and lows", "9:30 FP and 10:00 FP", "LITxAMD narrative", "Protected and unprotected structure", "Liquidity objective", "Meaningful higher-timeframe order block", "OTE", "SMT or SSMT where relevant", "RBOS in the structure that built the block", "Limit order at the qualified POI"] };
+  const MODEL_B = { name: "Model B · Discretionary market", tag: "Observe", sub: "The level comes first. Price arrives, I watch what it does, and I act on what happened.", steps: ["Establish the narrative", "Identify the level: MNSR first, then 3:55 PM, 9:30 FP, 10:00 FP, qualified order blocks", "Let price reach the level", "Observe the reaction", "Look for SMT or SSMT", "Look for RBOS", "Evaluate everything together", "Check invalidation and R:R", "Market order"] };
 
   const CHECK_A = [["ob", "Qualified order block"], ["narr", "Clear LITxAMD narrative"], ["obj", "Appropriate liquidity objective"], ["lvl", "Level confluence checked"], ["smt", "SMT / SSMT evaluated"], ["rbos", "RBOS evaluated in structural context"], ["risk", "Risk parameters satisfied"]];
   const CHECK_B = [["reach", "Level reached"], ["react", "Reaction observed, not assumed"], ["smt", "SMT / SSMT evaluated"], ["rbos", "RBOS established"], ["narr", "Narrative intact"], ["risk", "Risk parameters satisfied"]];
@@ -109,9 +109,9 @@
   const STAGES = [
     { k: "time", n: "TIME", q: "When am I looking?", go: "plan", items: [["qt", "Review the Quarterly Theory cycles"], ["win", "Identify today's trading windows"], ["when", "Decide when I look for entries, and when I stop"], ["ssmt", "Check for SSMT / SMT at the quarter changes"]] },
     { k: "context", n: "CONTEXT", q: "Where is value?", go: "plan", items: [["pw", "Previous week volume profile"], ["on", "Overnight volume profile"], ["rth", "Previous RTH volume profile"], ["acc", "Decide: acceptance or rejection"], ["mark", "Mark the volume references that matter"]] },
-    { k: "levels", n: "LEVELS", q: "Which prices matter?", go: "plan", items: [["mnsr", "Mark MNSR levels"], ["355", "Check 3:55 high and low"], ["fp930", "Check 9:30 FP: FVG and wick"], ["fp10", "Check 10:00 FP: FVG and wick"]] },
+    { k: "levels", n: "LEVELS", q: "Which prices matter?", go: "plan", items: [["mnsr", "Mark MNSR levels"], ["355", "Check 3:55 PM high and low"], ["fp930", "Check 9:30 FP: FVG and wick"], ["fp10", "Check 10:00 FP: FVG and wick"]] },
     { k: "structure", n: "STRUCTURE", q: "What am I leaving, and going to?", go: "plan", items: [["prot", "Mark protected highs and lows, with the reason"], ["unprot", "Mark unprotected highs and lows, with the reason"], ["obj", "Name the liquidity objective"], ["bull", "Write the bullish scenario"], ["bear", "Write the bearish scenario"], ["dir", "Confirm direction: away from protected, towards unprotected"]] },
-    { k: "pois", n: "POINTS OF INTEREST", q: "Where do I do business?", go: "blocks", items: [["ob", "Identify higher-timeframe order blocks"], ["edge", "Mark exact boundaries"], ["ote", "Check OTE"], ["mnsr", "Check MNSR"], ["355", "Check 3:55"], ["fp", "Check 9:30 and 10:00 FP"], ["smt", "Check SMT / SSMT"], ["rbos", "Check RBOS"], ["inv", "Define invalidation"]] },
+    { k: "pois", n: "POINTS OF INTEREST", q: "Where do I do business?", go: "blocks", items: [["ob", "Identify higher-timeframe order blocks"], ["edge", "Mark exact boundaries"], ["ote", "Check OTE"], ["mnsr", "Check MNSR"], ["355", "Check 3:55 PM"], ["fp", "Check 9:30 and 10:00 FP"], ["smt", "Check SMT / SSMT"], ["rbos", "Check RBOS"], ["inv", "Define invalidation"]] },
   ];
   const FINAL = [["setup", "Is this my setup?"], ["loc", "Is price at my intended location?"], ["time", "Is the timing appropriate?"], ["ob", "Is the order block meaningful?"], ["lvl", "Are my important levels aligned?"], ["narr", "Is the narrative clear?"], ["struct", "Away from protected, towards unprotected?"], ["obj", "Is the objective realistic?"], ["inv", "Is my invalidation defensible?"], ["pat", "Am I being patient?"]];
 
@@ -146,7 +146,8 @@
       sug: "Relevant break of structure: after liquidity is swept, price closes beyond the swing that mattered, in the direction of my narrative.", prompts: "Which swing counts? Body close or wick? Which timeframe? Does it need displacement? What cancels it?",
       src: [["Ursus, My Exact LIT AMD Model, 8:47", "https://www.youtube.com/watch?v=HLzkNybbS54&t=527s"], ["LIT Confirmations checklist", "https://www.tradingview.com/script/whsmlREo-LIT-Confirmations/"]] },
     { k: "p355", t: "3:55 highs and lows", must: 1, q: "3:55 AM or 3:55 PM New York time?", choice: ["3:55 AM ET", "3:55 PM ET, previous session"],
-      found: "Your brief says 3:55 AM. Your Notion notes say “3:55pm ET 5m candle high and low (previous session)”, and the TradingView indicator we built marks 15:55 to 16:00 ET, which is PM.", sug: "", prompts: "Which candle, and which timeframe? Your notes use the 5-minute candle.", src: [] },
+      preset: { choice: "3:55 PM ET, previous session", txt: "High and low of the 5-minute candle from 3:55 PM to 4:00 PM New York time, previous session.", ok: true },
+      found: "You confirmed PM on December 29, 2026. It matches your Notion notes (“3:55pm ET 5m candle high and low (previous session)”) and the TradingView indicator, which marks 15:55 to 16:00 ET.", sug: "", prompts: "Which candle, and which timeframe? Your notes use the 5-minute candle.", src: [] },
     { k: "fpfvg", t: "9:30 FP and 10:00 FP (FVG)", must: 0, q: "Which gap counts?",
       found: "Your notes call it the first presented 9:30 FVG, and use a close above or below the 9:30 FP and 10:00 FP on ES and NQ for bias. The indicator doesn't draw these two yet.", sug: "The first fair value gap presented after 9:30 ET, and after 10:00 ET.", prompts: "Which timeframe? Does it stay valid for the whole session?", src: [["CandelaCharts, 1st presented FVG", "https://in.tradingview.com/script/0bWY1jNF-CandelaCharts-1st-Presented-FVG"]] },
     { k: "fpwick", t: "9:30 FP and 10:00 FP (wick)", must: 1, q: "Which candle's wick?",
@@ -187,7 +188,7 @@
   const AUTO = [
     ["Quarter and trading window", "M", "New York clock. Already live on Cycles.", "None", "TIME"],
     ["Key time opens (10 of them)", "M", "NQ and ES prices at fixed times.", "Intraday price feed", "LEVELS"],
-    ["3:55 high and low", "M?", "High and low of one candle.", "Price feed, plus the AM or PM answer", "LEVELS"],
+    ["3:55 PM high and low", "M", "High and low of the 15:55 to 16:00 ET 5-minute candle, previous session.", "Price feed", "LEVELS"],
     ["9:30 FP and 10:00 FP gaps", "M", "First three-candle gap after the open.", "1-minute feed, plus your timeframe", "LEVELS"],
     ["9:30 FP and 10:00 FP wicks", "?", "Measurable once the candle is named.", "Your definition", "LEVELS"],
     ["MNSR levels", "?", "Close and open levels can be coded once drawing and freshness rules are fixed.", "Your definition", "LEVELS"],
