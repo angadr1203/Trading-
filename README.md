@@ -90,3 +90,11 @@ A separate section (`#framework`) for the LITxAMD framework: Command, Plan, Orde
 - `sync/framework.mjs` saves everything to `dashboard/data/framework.js` (private, not in git) and writes a journal page when you press Send to Notion. The Notion connection needs Insert content and Update content for that button.
 - Mac and phone edits are merged record by record; the newest edit wins.
 - Prices are typed by you. The terminal has no live NQ/ES price or volume feed, and no order is ever placed.
+
+## Update (Mac)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/angadr1203/Trading-/claude/elegant-mendel-rh948j/launch/mac/update.sh | bash
+```
+
+Downloads the newest version, keeps your data, restarts the server and confirms the new version is running. The previous code is kept in `backups/`.
