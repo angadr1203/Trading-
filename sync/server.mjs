@@ -10,6 +10,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { fetchNews } from "./news.mjs";
 import { ICON_PNG } from "./icon.mjs";
+import { saveFramework, pushToNotion } from "./framework.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DASH = path.resolve(here, "..", "dashboard");
@@ -118,6 +119,19 @@ const server = http.createServer((req, res) => {
         const f = path.join(DASH, "data", "trades.js");
         fs.writeFileSync(f + ".tmp", `window.TJ_TRADES = ${JSON.stringify(obj)};\n`); fs.renameSync(f + ".tmp", f);
         json(res, 200, { ok: true, trades: obj.trades.length });
+      } catch (e) { json(res, 400, { error: e.message }); }
+    });
+    return;
+  }
+  // My Trading Framework: merged into data/framework.js; /notion writes one page to your journal when you press the button
+  if ((url.pathname === "/api/framework" || url.pathname === "/api/framework/notion") && req.method === "POST") {
+    if (!/^application\/json/.test(req.headers["content-type"] || "")) return json(res, 415, { error: "JSON only" });
+    const chunks = []; let size = 0;
+    req.on("data", (c) => { size += c.length; if (size > 40e6) req.destroy(); else chunks.push(c); });
+    req.on("end", async () => {
+      try {
+        const obj = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        json(res, 200, url.pathname.endsWith("/notion") ? await pushToNotion(obj) : { ok: true, db: saveFramework(obj) });
       } catch (e) { json(res, 400, { error: e.message }); }
     });
     return;

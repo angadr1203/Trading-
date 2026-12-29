@@ -433,7 +433,7 @@
     if (DB.cfg.useForDays !== false && DB.trades.length) {
       const dm = dayMap(DB.trades);
       for (const [d, v] of Object.entries(dm)) {
-        const net = Math.round(v.net * 100) / 100, ex = R.journal.find((e) => e.date === d);
+        const net = Math.round(v.net * 100) / 100, ex = R.journal.find((e) => e.date === d && !e.fwPush);
         if (ex) { ex._pf0 = ex.pnlFormula; ex.pnlFormula = net; }
         else R.journal.push({ _csv: true, id: "csv-" + d, date: d, title: `${net >= 0 ? "+" : "-"}$${Math.abs(net).toFixed(2)} · ${v.n} trade${v.n > 1 ? "s" : ""} (imported)`, pnlFormula: net, blocks: [], outcome: [] });
       }

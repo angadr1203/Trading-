@@ -5,4 +5,6 @@ sync/cache/
 dashboard/data/news-data.js
 dashboard/data/content.js
 dashboard/data/trades.js
+dashboard/data/framework.js
+dashboard/data/framework.js.damaged
 dashboard/media/uploads/

@@ -274,7 +274,7 @@ async function syncJournal() {
       trades: prop(P["Trades Taken"]),
       session: prop(P.Session) || [],
       profile: prop(P["Daily Profile"]),
-      po3: prop(P["10am PO3"]),
+      po3: prop(P["10am PO3"] || P["PO3 Model"]),
       bias: prop(P.Bias),
       biasCorrect: prop(P["Bias Correct"]),
       poi: prop(P.POI) || [],
@@ -287,6 +287,9 @@ async function syncJournal() {
       mistakes: prop(P.Mistakes) || [],
       lesson: prop(P.Lesson),
       notionReview: prop(P["Dashboard Review"]),
+      // My Trading Framework columns; fwPush marks pages the framework's "Send to Notion" button created
+      fwPush: /^Framework · /.test(prop(P.Name) || "") || undefined,
+      fw: prop(P["Execution Model"]) ? { model: prop(P["Execution Model"]), mnsr: prop(P["MNSR Levels"]), ob: prop(P["Order Block"]), smt: prop(P["SMT / SSMT"]) || [], rbos: prop(P.RBOS), away: prop(P["Away From Protected"]), tow: prop(P["Towards Unprotected"]) } : undefined,
       outcome,
       blocks: c.blocks,
       edited: page.last_edited_time,

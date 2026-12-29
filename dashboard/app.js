@@ -193,7 +193,7 @@
 
   let J = [];
   function buildJournal() {
-    J = (RAW.journal || []).filter((e) => e.date).map((e) => {
+    J = (RAW.journal || []).filter((e) => e.date && !e.fwPush).map((e) => {
       const pnl = typeof e.pnlFormula === "number" ? e.pnlFormula : parsePnl(e.title);
       const x = Object.assign({}, e, { pnl });
       x.res = classify(x);
