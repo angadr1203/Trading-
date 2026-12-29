@@ -401,8 +401,8 @@
 
   // ------------------------------------------------------------------ nav + router
   const NAV = [
-    ["home", "Today"], ["cycles", "Cycles"], ["calendar", "Calendar"], ["review", "Daily Review"], ["analytics", "Analytics"], ["sim", "Risk Simulator"], null,
-    ["playbook", "Playbook"], ["lit", "LIT Lab"], ["learn", "Learn"], ["mindset", "Mindset"], ["news", "Economics"], null,
+    ["home", "Today"], ["cycles", "Cycles"], ["calendar", "Calendar"], ["review", "Daily Review"], ["analytics", "Analytics"], null,
+    ["lit", "LIT Lab"], ["learn", "Learn"], ["mindset", "Mindset"], ["news", "Economics"], null,
     ["card", "P&L Card"], ["studio", "Studio"], ["settings", "Settings"],
   ];
   const TABBAR = { home: "Today", cycles: "Cycles", calendar: "Calendar", learn: "Learn" }; // phone tab bar; everything else is under More

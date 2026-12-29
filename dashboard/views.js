@@ -74,7 +74,6 @@
   const parseQ = (x) => { const i = x.lastIndexOf(" — "); return i > 0 ? { q: x.slice(0, i).trim(), a: x.slice(i + 3).trim() } : { q: x.trim(), a: "" }; };
   const quotes = () => { const q = content().quotes.map(parseQ).filter((x) => x.q); return q.length ? q : BOOK_QUOTES; };
   function quoteOfDay() { const q = quotes(); return q[dayIndex() % q.length]; }
-  const checklistItems = () => content().checklist;
   const hardRules = () => content().rules;
   const parseTime = (x) => { const m = String(x).match(/^(.*?)\s*@\s*(\d{1,2}):(\d{2})\s*$/); return m ? { k: m[1], h: +m[2], m: +m[3] } : null; };
 
@@ -270,7 +269,7 @@
     const weekStart = addDays(now, -((now.getDay() + 6) % 7));
     const wk = [0, 1, 2, 3, 4].map((i) => { const d = iso(addDays(weekStart, i)); return { d, e: A.byDate()[d]?.[0] }; });
     const wkNet = wk.reduce((a, x) => a + (x.e?.traded ? x.e.pnl || 0 : 0), 0);
-    const ck = A.store.get("check." + todayISO, {}), items = checklistItems(), done = items.filter((_, i) => ck[i]).length;
+    const { done, total } = A.FRAMEWORK.progress(); // My Trading Framework checklist, today
     const brief = A.REV.briefs?.[etd]?.text;
     const practice = practicePages();
     const streak = (() => { let st = 0; for (const e of [...A.J].reverse()) { if (!e.traded) continue; if (e.res === "win") st++; else break; } return st; })();
@@ -281,7 +280,7 @@
         <div class="card hero glow span2" data-w="hero"><div class="kicker">Quote of the day</div>
           <div class="greet" style="margin-top:10px">Trade the <em>plan</em>, not the P&L.</div>
           <div class="quote">${esc(q.q)}</div><div class="src">— ${esc(q.a)}</div>
-          <div class="row" style="margin-top:22px"><a class="btn primary" href="#playbook">${ICONS.playbook}Pre-market checklist <span class="num" style="opacity:.8">${done}/${items.length}</span></a>
+          <div class="row" style="margin-top:22px"><a class="btn primary" href="#framework/checklist">${ICONS.playbook}Framework checklist <span class="num" style="opacity:.8">${done}/${total}</span></a>
           <a class="btn" href="${esc(todays ? todays.url : NOTION_DB())}" target="_blank" rel="noopener">${ICONS.ext}${todays ? "Today's Notion page" : "Open journal in Notion"}</a>
           <a class="btn ghost" href="#mindset">${ICONS.mindset}Rules</a></div></div>
         <div class="card" data-w="next"><h3>Next up <span class="r">ET</span></h3><div id="nextUp"></div>
@@ -301,7 +300,7 @@
         <div class="card span2" data-w="equity"><h3>Equity curve <span class="r">all time · max DD ${moneyTxt(Math.round(s.mdd))}</span></h3>${A.areaChart(s.curve, { h: 380 })}</div>
         <div class="card" data-w="week"><h3>This week <span class="r num ${cls(wkNet)}">${money(wkNet)}</span></h3>
           ${wk.map((x) => `<div class="between" style="padding:9px 0;border-bottom:1px solid var(--line);cursor:${x.e ? "pointer" : "default"}" ${x.e ? `data-day="${x.d}"` : ""}><span>${esc(fmtDate(x.d))}</span><span class="num ${x.e?.pnl != null ? cls(x.e.pnl) : "dim"}">${x.e ? (x.e.pnl != null ? money(x.e.pnl) : esc(RES_LABEL[x.e.res])) : "—"}</span></div>`).join("")}
-          <div class="row" style="margin-top:16px;gap:16px">${A.ring(items.length ? done / items.length : 0, { size: 92, label: `${done}/${items.length}`, sub: "checklist", color: done === items.length && items.length ? "var(--win)" : "var(--acc)" })}
+          <div class="row" style="margin-top:16px;gap:16px">${A.ring(done / total, { size: 92, label: `${done}/${total}`, sub: "checklist", color: done === total ? "var(--win)" : "var(--acc)" })}
           <div><div class="kicker">Discipline</div><div style="margin-top:4px">${daysSinceBlown != null ? `<b class="num">${daysSinceBlown}</b> days since last blown account` : "No blown accounts logged"}</div><div class="mut" style="font-size:13px">${streak ? `${streak} green days in a row` : "Next green day starts the streak"}</div></div></div></div>
       </div>
       <div class="grid g3 mt">
@@ -483,48 +482,6 @@
       </div>`;
     A.wireTopbar(main);
   };
-
-  // ================================================================ PLAYBOOK
-  A.VIEWS.playbook = (main) => {
-    const c = content(), ed = EDIT.playbook, today = iso(new Date());
-    const items = c.checklist, ck = A.store.get("check." + today, {});
-    const md = {}; A.J.filter((e) => e.traded && e.m).forEach((e) => (md[e.m] ||= []).push(e));
-    const tz = S().localTz;
-    const etToLocal = (h, m) => { const now = new Date(); const et = A.tzParts(now, "America/New_York"); const diff = (et.h * 60 + et.mi) - (now.getHours() * 60 + now.getMinutes()); let lm = h * 60 + m - diff; lm = ((lm % 1440) + 1440) % 1440; return `${(Math.floor(lm / 60) % 12) || 12}:${String(lm % 60).padStart(2, "0")} ${lm >= 720 ? "pm" : "am"}`; };
-    const times = c.times.map(parseTime).filter(Boolean);
-    const ul = (arr) => `<ul class="rv-list">${arr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
-    main.innerHTML = A.topbar("Playbook", ed ? "Editing — click any text to change it. Enter adds a line, ✕ deletes. Save when done." : "Your checklist and models. Click ✎ Edit to change anything.", editBar("playbook")) +
-      `<div class="grid g3">
-        <div class="card span2 glow"><div class="between"><h3 style="margin:0">Pre-trade checklist${ed ? "" : " · " + esc(fmtDate(today))}</h3>${ed ? "" : `<button class="btn sm ghost" id="ckReset">Reset</button>`}</div>
-          ${ed ? `<div style="margin-top:14px">${edList("checklist", items)}</div>` : `<div class="meter" style="margin:14px 0 18px"><i id="ckBar"></i></div>
-          <div id="ckList">${items.map((it, i) => `<div class="check ${ck[i] ? "on" : ""}" data-i="${i}"><span class="box"></span><span>${esc(it)}</span></div>`).join("") || `<p class="mut">Click ✎ Edit to add your checklist.</p>`}</div>
-          <div id="ckVerdict" style="margin-top:14px;font:700 20px var(--font-display)"></div>`}</div>
-        <div class="card"><h3>The 10am 4H PO3</h3>${po3Svg()}
-          ${ed ? `<div class="kicker" style="margin:12px 0 8px">Notes</div>${edList("po3", c.po3)}` : c.po3.length ? `<div style="font-size:14px;margin-top:8px">${ul(c.po3)}</div>` : ""}
-          <div class="kicker" style="margin:16px 0 8px">Time map</div>
-          ${ed ? edList("times", c.times, "One per line: Name @ HH:MM (ET, 24-hour), e.g. NY open @ 09:30") : `<table class="tbl"><thead><tr><th>Event</th><th class="r">ET</th><th class="r">Local</th></tr></thead><tbody>${times.map((t) => `<tr><td>${esc(t.k)}</td><td class="r num">${(t.h % 12) || 12}:${String(t.m).padStart(2, "0")}${t.h >= 12 ? "pm" : "am"}</td><td class="r num">${esc(etToLocal(t.h, t.m))}</td></tr>`).join("")}</tbody></table><div class="mut" style="font-size:12px;margin-top:6px">Local = ${esc(tz)}</div>`}</div>
-      </div>
-      <div class="mt">${ed ? edSections("playbook", c.playbook) : `<div class="grid g2">${c.playbook.map((x) => `<div class="card"><h3>${esc(x.title)}</h3>${ul(x.items)}</div>`).join("")}</div>`}</div>
-      ${ed ? "" : `<div class="card mt"><h3>Model scoreboard <span class="r">from your journal</span></h3><div class="grid g4">${Object.entries(md).map(([k, a]) => { const ss = A.stats(a); return `<div class="card" style="padding:16px"><div class="kicker">${esc(k)}</div><div class="num ${cls(ss.net)}" style="font:700 24px var(--font-num);margin:6px 0">${money(ss.net, { dec: 0 })}</div><div class="mut" style="font-size:13px">${a.length} days · ${pct(ss.winRate)} WR · PF ${isFinite(ss.pf) ? ss.pf.toFixed(2) : "∞"}</div></div>`; }).join("") || `<p class="mut">Fill the Model property in Notion.</p>`}</div></div>`}`;
-    A.wireTopbar(main);
-    wireEditBar(main, "playbook", ["checklist", "playbook", "times", "po3"]);
-    if (ed) return;
-    const upd = () => { const n = items.filter((_, i) => ck[i]).length; $("#ckBar", main).style.width = (items.length ? (n / items.length) * 100 : 0) + "%"; $("#ckVerdict", main).innerHTML = !items.length ? "" : n === items.length ? `<span class="win">A+ — every line is a yes. Execute the plan.</span>` : `<span class="mut">${items.length - n} line${items.length - n === 1 ? "" : "s"} still a no. "Almost" is a no.</span>`; };
-    $$(".check", main).forEach((el) => (el.onclick = () => { const i = el.dataset.i; ck[i] = !ck[i]; el.classList.toggle("on", !!ck[i]); A.store.set("check." + today, ck); upd(); }));
-    $("#ckReset", main).onclick = () => { A.store.set("check." + today, {}); A.route(); };
-    upd();
-  };
-  function po3Svg() {
-    return `<svg viewBox="0 0 380 200" style="width:100%;height:auto;overflow:visible">
-      <line x1="150" y1="20" x2="150" y2="180" stroke="var(--mut)" stroke-width="2"/>
-      <rect x="120" y="60" width="60" height="90" rx="4" fill="var(--win)" opacity=".85"/>
-      <line x1="40" y1="150" x2="270" y2="150" stroke="var(--line2)" stroke-dasharray="4 4"/><text x="272" y="153" font-size="10">open</text>
-      <text x="190" y="178" font-size="11" style="fill:var(--loss)">M — manipulation (9:30 purge)</text>
-      <text x="190" y="110" font-size="11" style="fill:var(--win)">D — distribution</text>
-      <text x="10" y="145" font-size="11" style="fill:var(--acc2)">A — accumulation</text>
-      <text x="190" y="26" font-size="11">target: DOL / HTF PDA</text>
-      <path d="M60 148 C 80 142, 100 152, 118 146" stroke="var(--acc2)" fill="none" stroke-width="2"/></svg>`;
-  }
 
   // ================================================================ LIT LAB
   A.VIEWS.lit = (main, rest) => {

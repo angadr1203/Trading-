@@ -14,7 +14,6 @@ lit-amd-90-day-protocol/   previous 90-day protocol tracker
 
 - **Cycles**: the current quarter of every cycle, yearly to nano, on the New York clock, plus the windows where 90-minute and micro are both in Q2 or both in Q3 (and when nano joins). It shows quarters only; the phase is read on the chart. Drag a dot on the clock to look ahead.
 - **Learn**: one lesson a day on AMD, LIT, PO3 and some Quarterly Theory, spaced review, a searchable library and a PO3 trainer on generated prices.
-- **Risk Simulator**: what position size does to an account, drawn from the traded days in the journal.
 - **Studio** (sidebar, or the slider icon top right): a full page with a live preview. 34 complete looks, a new look every morning, Surprise me, colour pad and random palettes, **Fine-tune** (set every colour by hand: background, panels, text, accents, glow, lines, profit, loss, breakeven, warning, info; line strength, border width, shadow), your own picture or a preset as the backdrop, fonts, heading weight and spacing, surfaces, motion, page width, sidebar, Today widgets, undo and look codes. Looks are saved per device; a look code copies one to another device.
 - **Today**: press the arrange icon to move, resize or hide widgets. Cmd+K searches pages, looks, lessons, notes and journal days.
 
@@ -29,14 +28,13 @@ Files: `dashboard/lessons.js`, `cycles.js`, `studio.js`, `studio.css`. Market ho
 | Daily Review | Each journal day graded against your rules. Claude coach review when a key is set; otherwise a keyword rule-check (FOMO, revenge/tilt, full port, impatience, removed limit, moved stop, against bias, overtrading) |
 | Trades | **Import CSV** (drag and drop or Choose a file). Recognised automatically: NinjaTrader *Trade Performance → Trades*, Tradovate *Performance* and *Orders*, TopstepX *Trades*, Rithmic / R\|Trader completed orders and most trade or fill lists; anything else, match the columns once. Fills are paired into round trips. A preview shows net, gross, fees, dates and duplicates before anything is saved; each import can be removed later. Add trades by hand, sort, filter, bulk tag, export CSV. Open a trade for setup, tags, mistakes, 1–5 star rating, notes, planned risk (R) and screenshots. Daily totals feed the Calendar, Today and P&L card |
 | Analytics | With imported trades: **Overview** (net, gross, fees, win rate, profit factor, expectancy, avg win ÷ loss, max drawdown, equity curve, edge score, green days, best/worst day and trade, streaks, daily P&L, trade distribution, long vs short, day × hour heat map), **Reports** (by symbol, side, ET hour, weekday, session, holding time, size, setup, tag, mistake, month, account, result), **Risk & drawdown** (drawdown chart, time under water, longest drawdown, recovery factor, Sharpe, Sortino, SQN, Kelly, daily std dev, rolling 20-trade win rate / expectancy / profit factor, MAE / MFE and MFE capture from NinjaTrader exports). Filters: date range, symbol, side, account, setup/tag/mistake. **Journal days** keeps the Notion-day analytics |
-| Playbook | Interactive pre-trade checklist (per day), 10am 4H PO3, time map ET→local, models, entries, key-level confluences, model scoreboard. Everything editable with ✎ Edit |
 | LIT Lab | All Trading Notes (LIT / Ursus, LIT Practice, PO3 / QT / MMXM) in a reader; practice pages reviewed against your LIT notes |
 | Mindset | Quotes, hard rules with a daily pledge, psychology sections, days since last blown account / red-flag session, post-loss reset timer. Everything editable with ✎ Edit |
 | Economics | **Economic calendar**: ForexFactory red + orange folder events for this and next week (ET + local), next red-folder countdown. **Headlines**: the top 20 stories moving NQ / ES — today's red-folder releases first, then news ranked by impact (Fed, data, policy, mega-caps, AI), with opinion pieces and duplicates removed. Each has a short summary taken from the article and a "why it matters for NQ / ES" line. Free: Yahoo Finance (Reuters, Bloomberg, WSJ, Barron's, AP…), CNBC, MarketWatch, the Fed and Google News; no API key |
 | P&L Card | Shareable card: day / week / month / year / all / custom, $ / R / %, classic / minimal / calendar layouts, 1:1 · 4:5 · 16:9 · 9:16, backgrounds incl. your own image, accent, fields; PNG download or copy |
 | Settings | Trading (BE threshold, account size, time zone), data, privacy blur, phone access, backup. The look lives in Studio |
 
-Playbook and Mindset start from the Notion pages (Trading Dashboard HQ → Rules & Psychology / Checklist & Models). Edits made in the dashboard are saved to `dashboard/data/content.js` and used by the daily review; "Reset to Notion" reloads the Notion version.
+Mindset starts from the Notion pages (Trading Dashboard HQ → Rules & Psychology / Checklist & Models). Edits made in the dashboard are saved to `dashboard/data/content.js` and used by the daily review; "Reset to Notion" reloads the Notion version.
 
 
 ## Open on your phone
@@ -83,13 +81,14 @@ Without the launcher: `node sync/server.mjs` and open http://localhost:4848, or 
 
 ## My Trading Framework
 
-A separate section (`#framework`) for the LITxAMD framework: Command, Plan, Order blocks, Checklist, Setups, Review, Performance, Risk, 2027, Playbook, Definitions, Lectures, Automation.
+A separate section (`#framework`) for the LITxAMD framework: Command, Checklist, Trades, Review, Performance, Risk, Process, Playbook, Definitions, Lectures, Automation.
 
 - `dashboard/framework-content.js` holds the wording: hierarchy, playbook, checklists, criteria, lecture list, automation map.
 - `dashboard/framework.js` holds the pages and rules; `dashboard/framework.css` the styles.
 - `sync/framework.mjs` saves everything to `dashboard/data/framework.js` (private, not in git) and writes a journal page when you press Send to Notion. The Notion connection needs Insert content and Update content for that button.
 - Mac and phone edits are merged record by record; the newest edit wins.
-- Prices are typed by you. The terminal has no live NQ/ES price or volume feed, and no order is ever placed.
+- Trades and Performance read three sources: CSV imports, the synced Notion journal, and trades typed in. A day is counted once: imports first, then typed trades, then the Notion page. Set Execution Model and the other framework columns in Notion to label a day.
+- The terminal has no live NQ/ES price or volume feed, and no order is ever placed.
 
 ## Update (Mac)
 

@@ -730,6 +730,6 @@
   A.ICONS.trades = A.ICONS.journal || A.ICONS.analytics;
   const at = A.NAV.findIndex((n) => n && n[0] === "analytics");
   if (at >= 0 && !A.NAV.some((n) => n && n[0] === "trades")) A.NAV.splice(at + 1, 0, ["trades", "Trades"]);
-  A.TRADES = { get db() { return DB; }, analyze, importRows, parseCSV, finish, pairFills, rootOf, tday, applyDays, reload() { DB = load(); applyDays(); } };
+  A.TRADES = { get db() { return DB; }, readFiles, addTrade, analyze, importRows, parseCSV, finish, pairFills, rootOf, tday, applyDays, reload() { DB = load(); applyDays(); } };
   applyDays();
 })();

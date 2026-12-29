@@ -259,43 +259,6 @@ function lvTrainer(v){
   paint();
 }
 
-function lvRng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-/* draw(rng) gives one trade in dollars; returns share of runs that reach the target, hit the drawdown, or neither */
-function lvSim(draw,mult,o){
-  var R=lvRng(20261222),N=o.runs||4000,p=0,b=0,tr=[];
-  for(var i=0;i<N;i++){var eq=0,pk=0,done=0;for(var k=1;k<=o.trades;k++){eq+=draw(R)*mult;if(eq>pk)pk=eq;var fl=o.trail?Math.min(pk-o.dd,0):-o.dd;if(eq<=fl){b++;done=1;break}if(eq>=o.target){p++;tr.push(k);done=1;break}}}
-  tr.sort(function(a,c){return a-c});return {pass:p/N,bust:b/N,open:Math.max(0,1-p/N-b/N),med:tr.length?tr[Math.floor(tr.length/2)]:null};
-}
-function lvRenderSim(v){
-  lvInit();var pn=A.J.filter(function(e){return e.traded&&e.pnl!=null}).map(function(e){return e.pnl}),w=pn.filter(function(x){return x>0}),l=pn.filter(function(x){return x<0}),enough=pn.length>=20;
-  var c=UI.lvS=UI.lvS||{src:enough?"led":"man",target:3000,dd:2000,trail:"t",trades:100,wr:w.length+l.length?Math.round(100*w.length/(w.length+l.length)):40,aw:w.length?Math.round(avg(w)):200,al:l.length?Math.round(-avg(l)):100};
-  var out=h("div","lv-col"),f=lvCard("Account and days"),man=h("div",{hidden:c.src!=="man"});
-  function num(k,t,step){return h("label","lv-ask",h("span","lv-l",t),h("input",{type:"number",id:"lvS"+k,min:"0",step:step||"any",inputmode:"decimal",value:c[k],oninput:function(e){c[k]=Math.max(0,+e.target.value||0);clearTimeout(lvRenderSim.t);lvRenderSim.t=setTimeout(run,250)}}))}
-  if(pn.length)f.appendChild(lvAsk("Days to draw from",lvChips([["led","My "+pn.length+" journal days"],["man","Averages I enter"]],c.src,function(x){c.src=x||"led";man.hidden=c.src!=="man";run()},"Day source")));
-  man.appendChild(h("div","lv-g3",num("wr","Win rate %"),num("aw","Average win $"),num("al","Average loss $")));f.appendChild(man);
-  f.appendChild(h("div","lv-g3",num("target","Profit target $"),num("dd","Max drawdown $"),num("trades","Trading days")));
-  f.appendChild(lvAsk("Drawdown type",lvChips([["t","Trailing, locks at start"],["s","Static"]],c.trail,function(x){c.trail=x||"t";run()},"Drawdown type")));
-  f.appendChild(h("p","note","These are example limits. Enter your firm's own. Trailing is measured on daily results here. Firms that trail on open profit are stricter."));
-  function run(){
-    clear(out);if(!(c.target>0&&c.dd>0&&c.trades>0)){out.appendChild(h("section","card lv-c",h("p",null,"Enter a target, a drawdown and a number of days.")));return}
-    var wr=Math.min(100,c.wr)/100,draw=c.src==="led"&&pn.length?function(R){return pn[Math.floor(R()*pn.length)]}:function(R){return R()<wr?c.aw:-c.al};
-    var o={target:c.target,dd:c.dd,trail:c.trail!=="s",trades:Math.min(1000,Math.round(c.trades))},rows=[.25,.5,1,1.5,2].map(function(m){return {m:m,r:lvSim(draw,m,o)}}),cur=rows[2].r,best=rows.slice().sort(function(a,b){return b.r.pass-a.r.pass})[0];
-    var ev=c.src==="led"&&pn.length?avg(pn):wr*c.aw-(1-wr)*c.al,q=c.src==="led"&&pn.length?l.length/pn.length:1-wr;
-    var a=lvCard("At your usual size, "+Math.round(cur.pass*100)+"% of accounts reach the target");
-    a.appendChild(h("p","lv-sub",Math.round(cur.bust*100)+"% hit the drawdown first."+(best.m!==1&&best.r.pass-cur.pass>.03?" At "+best.m+"× size, "+Math.round(best.r.pass*100)+"% reach it.":"")+(ev<=0?" These days lose money on average, so no size fixes them.":"")));
-    a.appendChild(h("div","lv-key",[["y","Target reached"],["o","Still open"],["n","Drawdown hit"]].map(function(x){return h("span",null,h("i",{class:x[0]}),x[1])})));
-    var tb=h("div","lv-st");rows.forEach(function(x){var r=x.r;tb.appendChild(h("div",{class:"lv-sr"+(x.m===1?" cur":""),title:x.m+"× size: "+fmtPct(r.pass,1)+" target, "+fmtPct(r.open,1)+" open, "+fmtPct(r.bust,1)+" drawdown"},h("b",null,x.m+"×"),h("div","lv-sb",[["y",r.pass],["o",r.open],["n",r.bust]].map(function(s){return s[1]>.002?h("i",{class:s[0],style:{flexGrow:String(s[1])}}):null})),h("span",null,fmtPct(r.pass)+" / "+fmtPct(r.bust))))});a.appendChild(tb);
-    a.appendChild(h("p","note","Right column: target reached / drawdown hit. "+(cur.med?"Median "+cur.med+" days to the target at 1×. ":"")+"4,000 simulated accounts per row."));out.appendChild(a);
-    var k=lvCard("What to expect along the way"),N=o.trades,st=[3,5,7].map(function(n){return [n,lvRun(q,n,N)]});
-    k.appendChild(h("div","lv-kp",st.map(function(x){return h("div",null,h("b",null,fmtPct(x[1])),h("span",null,x[0]+" losing days in a row"),h("small",null,"at least once in "+N+" days"))})));
-    k.appendChild(h("p","lv-sub","Average per day: "+fmtMoney(Math.round(ev),true)+". A streak like these is normal for your loss rate of "+fmtPct(q)+", so size for it."));
-    k.appendChild(h("p","note","The model assumes each day is independent and that future days look like the ones fed in. It ignores daily loss limits and consistency rules. "+(c.src==="led"&&pn.length<100?"With "+pn.length+" days, a few large wins and losses carry a lot of weight.":"")));out.appendChild(k);
-  }
-  v.appendChild(h("div","lv-2 lv-sim",h("div","lv-col",f),out));run();
-}
-/* probability of at least one run of n losses in N trades, exact */
-function lvRun(q,n,N){var s=[];for(var i=0;i<n;i++)s.push(0);s[0]=1;var hit=0;for(var t=0;t<N;t++){var x=[],tot=0;for(i=0;i<n;i++)tot+=s[i];x[0]=tot*(1-q);for(i=1;i<n;i++)x[i]=s[i-1]*q;hit+=s[n-1]*q;s=x}return hit}
-
 /* New York time, or the time the dial is dragged to */
 function stEt(){var e=lvET();if(ST.scrub!=null){e.since=ST.scrub;e.sec=Math.floor(lvClockAt(ST.scrub));e.scrub=true}return e}
 /* ============ market clock: drag to look ahead ============ */
@@ -335,10 +298,10 @@ function clockCard(full){
 function newsNear(){var t=lvNow();return A.newsFor(lvET().key).filter(function(n){return n.impact==="High"&&Math.abs(new Date(n.date)-t)<=15*6e4})[0]}
 function gateRows(){
   var e=lvET(),mk=lvMarket(e),w=mk.open?lvWindows(e):[],n=w.filter(function(x){return x.now})[0],nx=w.filter(function(x){return !x.now&&!x.past})[0],near=newsNear(),have=(A.CAL.events||[]).length,
-      items=A.content().checklist,ck=A.store.get("check."+A.iso(new Date()),{}),done=items.filter(function(_,i){return ck[i]}).length;
+      pg=A.FRAMEWORK.progress();
   return [{ok:mk.open,stop:!mk.open,t:"Market is open",s:mk.open?(mk.hol&&mk.hol.note||""):mk.why},
     {ok:have&&!near,stop:!!near,t:"No red folder news within 15 minutes",s:near?near.title+" at "+A.fmtTime(new Date(near.date),"America/New_York")+" ET":have?"":"News calendar has not loaded. Press Sync."},
-    {ok:items.length>0&&done===items.length,t:"Checklist complete",s:done+" of "+items.length,go:"#playbook"},
+    {ok:pg.done===pg.total,t:"Checklist complete",s:pg.done+" of "+pg.total,go:"#framework/checklist"},
     {ok:!!n,t:"90-minute and micro aligned",s:n?"Both in Q"+n.q+(n.all?", with nano":""):nx?"Q"+nx.q+" in "+lvDur(nx.start-e.since):"No window left today",go:"#cycles"}];
 }
 function gateCard(){
@@ -369,8 +332,8 @@ A.VIEWS.learn=function(main,rest){
   main.appendChild(h("div","seg lv-seg",T.map(function(x){return h("button",{type:"button",class:x[0]===t?"on":"",onclick:function(){UI.lvQ="";location.hash="#learn/"+x[0]}},x[1]+(x[0]==="review"&&due?" ("+due+")":""))})));
   ({review:lvReview,library:lvLibrary,trainer:lvTrainer})[t](main);if(rest[1]){var d=main.querySelector(".lv-ld");if(d)d.open=true}
 };
-A.VIEWS.sim=function(main){main.innerHTML=A.topbar("Risk Simulator","What position size does to an account, using your own journal.");A.wireTopbar(main);lvRenderSim(main)};
+
 A.hooks.route.unshift(function(v,main){if(v!=="learn")lvPlayStop();if(v!=="home"&&v!=="cycles")ST.scrub=null;
   if(v!=="home")return;[["clock",clockCard()],["gate",gateCard()],["lesson",lvLessonCard(lvTodayLesson())]].forEach(function(x){x[1].dataset.w=x[0];main.appendChild(x[1])})});
-Object.assign(NQ,{h:h,add:add,clear:clear,ST:ST,et:lvET,eff:stEt,market:lvMarket,windows:lvWindows,CY:LV_CY,HT:LV_HT,high:lvHigh,quarter:lvQuarter,hm:lvHM,clockAt:lvClockAt,dur:lvDur,rings:lvRings,lessons:LS,scrub:stScrubSet,sim:lvSim,run:lvRun,gate:gateRows,store:S.ar});
+Object.assign(NQ,{h:h,add:add,clear:clear,ST:ST,et:lvET,eff:stEt,market:lvMarket,windows:lvWindows,CY:LV_CY,HT:LV_HT,high:lvHigh,quarter:lvQuarter,hm:lvHM,clockAt:lvClockAt,dur:lvDur,rings:lvRings,lessons:LS,scrub:stScrubSet,gate:gateRows,store:S.ar});
 })();
